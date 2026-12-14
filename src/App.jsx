@@ -3,6 +3,10 @@ import { useState, useRef, useCallback, createContext, useContext } from "react"
 /* ── Tone colours ─────────────────────────────────────────────────── */
 // Set VITE_API_URL in your .env file to your Cloudflare Worker URL
 const API_URL = import.meta.env.VITE_API_URL || "https://api.anthropic.com";
+// Claude model + effort used for every request. Change it here only.
+// (claude-sonnet-4-20250514 was retired 2026-06-15, which broke the site.)
+const MODEL = "claude-opus-5-5";
+const EFFORT = "low"; // low = fastest; raise to "medium"/"high" for harder tasks
 
 /* ── Tone colours (theme-aware: call TC(isDark)) ──────────────────── */
 const TC_DARK  = { 1:"#ec134d", 2:"#2adfe8", 3:"#3dd68c", 4:"#6b8af5", 0:"#5c6b5a" };
@@ -71,13 +75,13 @@ const isChineseText = s => [...s].some(isChinese);
 /* ── API helpers ──────────────────────────────────────────────────── */
 async function callAPI(userMsg, systemMsg, maxTokens = 2000) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 40000);
+  const timeout = setTimeout(() => controller.abort(), 60000);
   try {
     const res = await fetch(`${API_URL}/v1/messages`, {
       method:"POST", signal:controller.signal,
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({
-        model:"claude-sonnet-4-20250514", max_tokens:maxTokens,
+        model:MODEL, max_tokens:maxTokens, output_config:{effort:EFFORT},
         system:systemMsg, messages:[{role:"user",content:userMsg}],
       }),
     });
@@ -86,7 +90,7 @@ async function callAPI(userMsg, systemMsg, maxTokens = 2000) {
     if (!res.ok) throw new Error("HTTP " + res.status + ": " + body.slice(0,120));
     const d = JSON.parse(body);
     if (d.error) throw new Error("API: " + d.error.message);
-    const raw = d.content?.[0]?.text || "";
+    const raw = (d.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");
     const s = raw.indexOf("{"), e = raw.lastIndexOf("}");
     if (s === -1 || e === -1) throw new Error("No JSON found. Got: " + raw.slice(0,120));
     return JSON.parse(raw.slice(s, e+1));
@@ -99,13 +103,13 @@ async function callAPI(userMsg, systemMsg, maxTokens = 2000) {
 
 async function callAPIText(userMsg, systemMsg, maxTokens = 1000) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 40000);
+  const timeout = setTimeout(() => controller.abort(), 60000);
   try {
     const res = await fetch(`${API_URL}/v1/messages`, {
       method:"POST", signal:controller.signal,
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({
-        model:"claude-sonnet-4-20250514", max_tokens:maxTokens,
+        model:MODEL, max_tokens:maxTokens, output_config:{effort:EFFORT},
         system:systemMsg, messages:[{role:"user",content:userMsg}],
       }),
     });
@@ -114,7 +118,7 @@ async function callAPIText(userMsg, systemMsg, maxTokens = 1000) {
     if (!res.ok) throw new Error("HTTP " + res.status);
     const d = JSON.parse(body);
     if (d.error) throw new Error("API: " + d.error.message);
-    return d.content?.[0]?.text || "";
+    return (d.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");
   } catch(err) {
     clearTimeout(timeout);
     if (err.name === "AbortError") throw new Error("Request timed out");
@@ -162,14 +166,9 @@ async function segmentText(body) {
     chunks.push(body.slice(start, end));
     start = end;
   }
-  const results = [];
-  for (const chunk of chunks) {
-    if (!chunk.trim()) continue;
-    const segs = await segmentChunk(chunk);
-    results.push(...segs);
-    if (chunks.indexOf(chunk) < chunks.length - 1) await new Promise(r => setTimeout(r, 300));
-  }
-  return results;
+  // All chunks run in parallel; results keep their original order.
+  const parts = await Promise.all(chunks.filter(c => c.trim()).map(segmentChunk));
+  return parts.flat();
 }
 
 async function fetchCharMap(body) {
@@ -198,6 +197,13 @@ TONE is 1-4 or 0. HSK is 1-6 or 0 if unknown. Output ONLY the lines.`,
   });
   return map;
 }
+
+
+/* Detailed explanation of one word (used by the side panel). */
+const fetchWordDetail = (zh) => callAPI(
+  `Explain the Chinese word/character "${zh}". Return ONLY raw JSON: {sounds_like: "phonetic respelling like 'nee-how' for 你好 — ONLY the syllables, no extra explanation", pronunciation_note: "only include this field if there is something genuinely tricky about pronouncing this word that the syllables alone don't convey, otherwise omit entirely", era: "1-2 sentences on the origin always including year in parens, e.g. Originated in Classical Chinese oracle bone script (~1200 BC) or Modern coinage adopted from Japanese (~1900s)", definitions: [{part_of_speech: "noun/verb/adj/etc", definition: "clear English definition"}], etymology: "2-3 sentences on origin and visual logic", components: [{part, sounds_like: "phonetic respelling", meaning}], compounds: [{word, sounds_like: "phonetic respelling", meaning}], example: {zh, sounds_like: "phonetic respelling of full sentence", en}, stroke_count: number}`,
+  "Chinese linguistics expert. Return only raw JSON, no markdown."
+);
 
 /* ── Small UI pieces ──────────────────────────────────────────────── */
 function Dots() {
@@ -530,29 +536,37 @@ export default function Zidian() {
   const usedAngles = useRef([]);
   const bgFetchActive = useRef(false);
 
+  // In-flight detail requests, so a click and the background prefetch share one call.
+  const pendingDetail = useRef(new Map());
+  const getDetail = (zh, cache) => {
+    if (cache.current[zh]) return Promise.resolve(cache.current[zh]);
+    const key = (cache === detailCache ? "a:" : "p:") + zh;
+    if (!pendingDetail.current.has(key)) {
+      const p = fetchWordDetail(zh)
+        .then(d => { cache.current[zh] = d; return d; })
+        .finally(() => pendingDetail.current.delete(key));
+      pendingDetail.current.set(key, p);
+    }
+    return pendingDetail.current.get(key);
+  };
+
   const bgFetchWords = async (segments, cache) => {
     const unique = [...new Set(segments.filter(s => [...s.zh].some(isChinese)).map(s => s.zh))]
       .filter(w => !cache.current[w]);
     if (!unique.length) return;
     bgFetchActive.current = true;
-    const BATCH = 2; // fetch 2 at a time
+    const BATCH = 4; // prefetch 4 at a time
     for (let i = 0; i < unique.length; i += BATCH) {
       if (!bgFetchActive.current) break;
       const batch = unique.slice(i, i + BATCH).filter(w => !cache.current[w]);
       await Promise.all(batch.map(async (zh) => {
         try {
-          const detail = await callAPI(
-            `Explain the Chinese word/character "${zh}". Return ONLY raw JSON: {sounds_like: "phonetic respelling like 'nee-how' for 你好 — ONLY the syllables, no extra explanation", pronunciation_note: "only include this field if there is something genuinely tricky about pronouncing this word that the syllables alone don't convey, otherwise omit entirely", era: "1-2 sentences on the origin always including year in parens, e.g. Originated in Classical Chinese oracle bone script (~1200 BC) or Modern coinage adopted from Japanese (~1900s)", definitions: [{part_of_speech: "noun/verb/adj/etc", definition: "clear English definition"}], etymology: "2-3 sentences on origin and visual logic", components: [{part, sounds_like: "phonetic respelling", meaning}], compounds: [{word, sounds_like: "phonetic respelling", meaning}], example: {zh, sounds_like: "phonetic respelling of full sentence", en}, stroke_count: number}`,
-            "Chinese linguistics expert. Return only raw JSON, no markdown."
-          );
-          cache.current[zh] = detail;
+          await getDetail(zh, cache);
         } catch(e) { /* skip */ }
       }));
-      if (i + BATCH < unique.length) await new Promise(r => setTimeout(r, 350));
     }
     bgFetchActive.current = false;
   };
-
   const patchMissingChars = async (text, updateFn) => {
     const missing = [...new Set([...text].filter(isChinese))].filter(ch => !charMap[ch]);
     if (!missing.length) return;
@@ -602,9 +616,7 @@ No extra lines. No markdown. Just those 5 lines.`,
       if (c > 0) lines[line.slice(0,c).trim().toUpperCase()] = line.slice(c+1).trim();
     });
     const body = lines["ZH"] || "";
-    const segments = await segmentText(body);
-    await new Promise(r => setTimeout(r, 300));
-    const charData = await fetchCharMap(body);
+    const [segments, charData] = await Promise.all([segmentText(body), fetchCharMap(body)]);
     return { art:{ angle:lines["ANGLE"]||"fact", title_zh:lines["TITLE_ZH"]||topic, title_en:lines["TITLE_EN"]||topic, segments, body_en:lines["EN"]||"" }, charData };
   };
 
@@ -621,7 +633,7 @@ No extra lines. No markdown. Just those 5 lines.`,
       usedAngles.current = [art.angle];
       setSections([art]); setCurrentTopic(topicInput); mergeCharMap(charData);
       bgFetchActive.current = false;
-      setTimeout(() => bgFetchWords(art.segments, detailCache), 1200);
+      setTimeout(() => bgFetchWords(art.segments, detailCache), 300);
       setTimeout(() => patchMissingChars(art.segments.map(s=>s.zh).join(""), mergeCharMap), 3000);
     } catch(e) { setArticleError(e.message||"Failed to generate."); }
     setArticleLoading(false);
@@ -635,7 +647,7 @@ No extra lines. No markdown. Just those 5 lines.`,
       if (art.segments?.length) {
         usedAngles.current = [...usedAngles.current, art.angle];
         setSections(prev=>[...prev, art]); mergeCharMap(charData);
-        setTimeout(() => bgFetchWords(art.segments, detailCache), 1200);
+        setTimeout(() => bgFetchWords(art.segments, detailCache), 300);
       }
     } catch(e) { console.error(e); }
     setMoreLoading(false);
@@ -655,11 +667,7 @@ No extra lines. No markdown. Just those 5 lines.`,
     }
     setPanel({status:"loading-detail",char:firstCh,word:seg.zh,segPinyin:seg.pinyin,segSounds:seg.sounds_like||"",detail:null});
     try {
-      const detail = await callAPI(
-        `Explain the Chinese word/character "${seg.zh}". Return ONLY raw JSON: {sounds_like: "phonetic respelling like 'nee-how' for 你好 — ONLY the syllables, no extra explanation", pronunciation_note: "only include this field if there is something genuinely tricky about pronouncing this word that the syllables alone don't convey, otherwise omit entirely", era: "1-2 sentences on the origin always including year in parens, e.g. Originated in Classical Chinese oracle bone script (~1200 BC) or Modern coinage adopted from Japanese (~1900s)", definitions: [{part_of_speech: "noun/verb/adj/etc", definition: "clear English definition"}], etymology: "2-3 sentences on origin and visual logic", components: [{part, sounds_like: "phonetic respelling", meaning}], compounds: [{word, sounds_like: "phonetic respelling", meaning}], example: {zh, sounds_like: "phonetic respelling of full sentence", en}, stroke_count: number}`,
-        "Chinese linguistics expert. Return only raw JSON, no markdown."
-      );
-      cache.current[key] = detail;
+      const detail = await getDetail(key, cache);
       setPanel({status:"done",char:firstCh,word:seg.zh,segPinyin:seg.pinyin,segSounds:seg.sounds_like||"",detail});
     } catch(e) { console.error(e); }
   }, []);
@@ -679,17 +687,17 @@ No extra lines. No markdown. Just those 5 lines.`,
     setPastePanel({status:"idle",char:null,word:null,segPinyin:null,detail:null});
     pasteDetailCache.current = {};
     try {
-      const translation = await callAPIText(
-        `Translate this Chinese text to English naturally:\n${zhText}\n\nOutput ONLY the English translation, nothing else.`,
-        "You are a Chinese-English translator. Output only the translation.",
-        3000
-      );
-      await new Promise(r => setTimeout(r, 400));
-      const segments = await segmentText(zhText);
-      await new Promise(r => setTimeout(r, 400));
-      const charData = await fetchCharMap(zhText);
+      const [translation, segments, charData] = await Promise.all([
+        callAPIText(
+          `Translate this Chinese text to English naturally:\n${zhText}\n\nOutput ONLY the English translation, nothing else.`,
+          "You are a Chinese-English translator. Output only the translation.",
+          3000
+        ),
+        segmentText(zhText),
+        fetchCharMap(zhText),
+      ]);
       setPasteData({ segments, charMap:charData, translation:translation.trim(), original:zhText });
-      setTimeout(() => bgFetchWords(segments, pasteDetailCache), 1200);
+      setTimeout(() => bgFetchWords(segments, pasteDetailCache), 300);
       setTimeout(() => {
         const allCh = segments.map(s=>s.zh).join("");
         const miss = [...new Set([...allCh].filter(isChinese))].filter(ch => !charData[ch]);

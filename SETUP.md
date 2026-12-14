@@ -15,7 +15,8 @@ This is the middleman that holds your secret API key.
 1. Go to [workers.cloudflare.com](https://workers.cloudflare.com) and log in
 2. Click **Create application** → **Create Worker**
 3. Give it a name like `zidian-proxy`
-4. Delete everything in the editor and paste in the contents of `worker.js`
+4. Delete everything in the editor and paste in the contents of `worker/worker.js`
+   (or, from the `worker/` folder, run `npx wrangler deploy`)
 5. Click **Deploy**
 6. Go to **Settings** → **Variables** → **Add variable**
    - Variable name: `ANTHROPIC_API_KEY`
@@ -59,6 +60,18 @@ git push -u origin main
 6. Click **Save and Deploy**
 
 Cloudflare will build and give you a URL like `https://zidian.pages.dev`. Done.
+
+---
+
+## Changing the Claude model
+
+The model is set once, near the top of `src/App.jsx` (`const MODEL = ...`).
+Anthropic retires old models over time — if the site suddenly stops working,
+check this first. The Worker only accepts the models listed in `ALLOWED_MODELS`
+in `worker/worker.js`, so add a new model there too (then `npx wrangler deploy`).
+
+The Worker also only answers requests from your site (`ALLOWED_ORIGINS`), so
+nobody else can spend your API credit.
 
 ---
 

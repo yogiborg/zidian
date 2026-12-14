@@ -1,0 +1,4 @@
+# The API proxy Worker (zidian.yogiborg.workers.dev). Deploy: cd worker && npx wrangler deploy
+name = "zidian"
+main = "worker.js"
+compatibility_date = "2026-03-07"

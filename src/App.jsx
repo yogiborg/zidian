@@ -5,6 +5,7 @@ import { callAPI, callAPIText, fetchWordDetail } from "./api.js";
 import { Dots, Sec, SegSpan, InfoPanel } from "./components.jsx";
 import WriteTab from "./features/WriteTab.jsx";
 import JourneyTab from "./features/JourneyTab.jsx";
+import ChatTab from "./features/ChatTab.jsx";
 
 /* ── Global CSS ───────────────────────────────────────────────────── */
 const globalCSS = (t) => `
@@ -530,7 +531,7 @@ No extra lines. No markdown. Just those 5 lines.`,
 
             {/* Mode tabs */}
             <div style={{display:"flex",background:t.bg,borderRadius:6,padding:3,gap:2}}>
-              {[["reader","阅","Reader"],["paste","文","Text"],["dict","词","Dictionary"],["write","写","Write"],["journey","西","Journey"]].map(([id,zh,lbl])=>(
+              {[["reader","阅","Reader"],["paste","文","Text"],["dict","词","Dictionary"],["write","写","Write"],["journey","西","Journey"],["chat","聊","Chat"]].map(([id,zh,lbl])=>(
                 <button key={id} className="modebtn"
                   onClick={()=>setMode(id)}
                   style={{background:mode===id?t.accent:"transparent",border:"none",color:mode===id?"#fff":t.muted,padding:"7px 14px",borderRadius:4,cursor:"pointer",fontSize:13,fontFamily:"inherit",transition:"all 0.15s"}}>
@@ -707,6 +708,7 @@ No extra lines. No markdown. Just those 5 lines.`,
           {/* ════ DICTIONARY ════ */}
           {mode==="write" && <WriteTab/>}
           {mode==="journey" && <JourneyTab onWord={handleWordClick}/>}
+          {mode==="chat" && <ChatTab onWord={handleWordClick}/>}
 
           {mode==="dict" && (
             <div style={{maxWidth:700}}>

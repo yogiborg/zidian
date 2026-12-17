@@ -1,15 +1,10 @@
 import { useState, useRef, useCallback } from "react";
 import { TC, DARK, LIGHT, Th, useT, isChinese, isChineseText } from "./shared.js";
 import { WordActions } from "./features/WordActions.jsx";
+import { callAPI, callAPIText, fetchWordDetail } from "./api.js";
+import { Dots, Sec, SegSpan, InfoPanel } from "./components.jsx";
 import WriteTab from "./features/WriteTab.jsx";
-
-// Set VITE_API_URL in your .env file to your Cloudflare Worker URL
-const API_URL = import.meta.env.VITE_API_URL || "https://api.anthropic.com";
-// Claude model + effort used for every request. Change it here only.
-// (claude-sonnet-4-20250514 was retired 2026-06-15, which broke the site.)
-const MODEL = "claude-opus-5-5";
-const EFFORT = "low"; // low = fastest; raise to "medium"/"high" for harder tasks
-
+import JourneyTab from "./features/JourneyTab.jsx";
 
 /* ── Global CSS ───────────────────────────────────────────────────── */
 const globalCSS = (t) => `
@@ -46,60 +41,6 @@ const globalCSS = (t) => `
   }
 `;
 
-
-/* ── API helpers ──────────────────────────────────────────────────── */
-async function callAPI(userMsg, systemMsg, maxTokens = 2000) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60000);
-  try {
-    const res = await fetch(`${API_URL}/v1/messages`, {
-      method:"POST", signal:controller.signal,
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({
-        model:MODEL, max_tokens:maxTokens, output_config:{effort:EFFORT},
-        system:systemMsg, messages:[{role:"user",content:userMsg}],
-      }),
-    });
-    clearTimeout(timeout);
-    const body = await res.text();
-    if (!res.ok) throw new Error("HTTP " + res.status + ": " + body.slice(0,120));
-    const d = JSON.parse(body);
-    if (d.error) throw new Error("API: " + d.error.message);
-    const raw = (d.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");
-    const s = raw.indexOf("{"), e = raw.lastIndexOf("}");
-    if (s === -1 || e === -1) throw new Error("No JSON found. Got: " + raw.slice(0,120));
-    return JSON.parse(raw.slice(s, e+1));
-  } catch(err) {
-    clearTimeout(timeout);
-    if (err.name === "AbortError") throw new Error("Request timed out");
-    throw err;
-  }
-}
-
-async function callAPIText(userMsg, systemMsg, maxTokens = 1000) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60000);
-  try {
-    const res = await fetch(`${API_URL}/v1/messages`, {
-      method:"POST", signal:controller.signal,
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({
-        model:MODEL, max_tokens:maxTokens, output_config:{effort:EFFORT},
-        system:systemMsg, messages:[{role:"user",content:userMsg}],
-      }),
-    });
-    clearTimeout(timeout);
-    const body = await res.text();
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const d = JSON.parse(body);
-    if (d.error) throw new Error("API: " + d.error.message);
-    return (d.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");
-  } catch(err) {
-    clearTimeout(timeout);
-    if (err.name === "AbortError") throw new Error("Request timed out");
-    throw err;
-  }
-}
 
 /* ── Shared segmentation pipeline ────────────────────────────────── */
 async function segmentChunk(chunk) {
@@ -173,173 +114,6 @@ TONE is 1-4 or 0. HSK is 1-6 or 0 if unknown. Output ONLY the lines.`,
   return map;
 }
 
-
-/* Detailed explanation of one word (used by the side panel). */
-const fetchWordDetail = (zh) => callAPI(
-  `Explain the Chinese word/character "${zh}". Return ONLY raw JSON: {sounds_like: "phonetic respelling like 'nee-how' for 你好 — ONLY the syllables, no extra explanation", pronunciation_note: "only include this field if there is something genuinely tricky about pronouncing this word that the syllables alone don't convey, otherwise omit entirely", era: "1-2 sentences on the origin always including year in parens, e.g. Originated in Classical Chinese oracle bone script (~1200 BC) or Modern coinage adopted from Japanese (~1900s)", definitions: [{part_of_speech: "noun/verb/adj/etc", definition: "clear English definition"}], etymology: "2-3 sentences on origin and visual logic", components: [{part, sounds_like: "phonetic respelling", meaning}], compounds: [{word, sounds_like: "phonetic respelling", meaning}], example: {zh, sounds_like: "phonetic respelling of full sentence", en}, stroke_count: number}`,
-  "Chinese linguistics expert. Return only raw JSON, no markdown."
-);
-
-/* ── Small UI pieces ──────────────────────────────────────────────── */
-function Dots() {
-  return <span style={{display:"inline-flex",gap:5,alignItems:"center"}}>
-    <span className="dot"/><span className="dot"/><span className="dot"/>
-  </span>;
-}
-
-function Sec({label, children}) {
-  const t = useT();
-  return <div style={{marginTop:12,paddingTop:12,borderTop:`1px solid ${t.border}`}}>
-    <div style={{fontSize:9,letterSpacing:"0.2em",color:t.gold,textTransform:"uppercase",marginBottom:6,fontFamily:"monospace"}}>{label}</div>
-    {children}
-  </div>;
-}
-
-/* ── Word span ────────────────────────────────────────────────────── */
-function SegSpan({ seg, charMap, showPinyin, showGloss, isActive, onClick }) {
-  const t = useT();
-  const [hov, setHov] = useState(false);
-  const hasZh = seg.zh && [...seg.zh].some(isChinese);
-  if (!hasZh) return <span style={{color:t.fainter, display:"inline-block"}}>{seg.zh}</span>;
-  const zhChars = [...seg.zh];
-  // Build per-character colored spans for the Chinese text
-  const firstCh = zhChars.find(isChinese);
-  const firstCached = charMap[firstCh];
-  const firstToneColor = firstCached ? (TC(t.dark)[firstCached.tone]||TC(t.dark)[0]) : t.muted;
-  const activeBg = firstToneColor + "22";
-  return (
-    <span onClick={onClick} onMouseEnter={()=>setHov(true)} onMouseLeave={()=>setHov(false)}
-      style={{
-        display:"inline-flex", flexDirection:"column", alignItems:"center",
-        cursor:"pointer", margin:"0 2px", verticalAlign:"top", padding:"1px 3px", borderRadius:3,
-        background: isActive?activeBg: hov?t.accentBg:"transparent",
-        borderBottom:`2px solid ${isActive?firstToneColor: hov?t.accentBorder:"transparent"}`,
-        transition:"all 0.1s",
-      }}>
-      <span style={{fontSize:20, lineHeight:1.2, transition:"color 0.1s"}}>
-        {zhChars.map((ch, ci) => {
-          const cached = charMap[ch];
-          const chColor = isChinese(ch) ? (cached ? TC(t.dark)[cached.tone]||TC(t.dark)[0] : t.text2) : t.fainter;
-          const col = hov && !isActive ? t.text : chColor;
-          return <span key={ci} style={{color:col}}>{ch}</span>;
-        })}
-      </span>
-      {showPinyin && (seg.sounds_like || seg.pinyin) && (
-        <span style={{fontSize:10, color:isActive?firstToneColor:t.faint, lineHeight:1.3, fontFamily:"monospace"}}>
-          {seg.sounds_like || seg.pinyin}
-        </span>
-      )}
-      {showGloss && seg.en_gloss && (
-        <span style={{fontSize:9, color:t.fainter, lineHeight:1.2, maxWidth:64, textAlign:"center", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis"}}>
-          {seg.en_gloss}
-        </span>
-      )}
-
-    </span>
-  );
-}
-
-/* ── Info panel (sidebar for reader, overlay for paste) ──────────── */
-function InfoPanel({ ps, charMap, source }) {
-  const t = useT();
-  const basic = charMap[ps?.char];
-  const toneColor = basic ? (TC(t.dark)[basic.tone]||TC(t.dark)[0]) : t.accent;
-
-  if (!ps || ps.status==="idle") return (
-    <div style={{textAlign:"center",padding:"32px 12px",color:t.fainter,fontSize:13,lineHeight:1.8}}>
-      <div style={{fontSize:26,color:t.ghost,marginBottom:10}}>←</div>
-      Click any word to explore it.
-    </div>
-  );
-
-  return (
-    <div>
-      <div style={{fontSize:ps.word?.length>1?42:56, fontWeight:"bold", lineHeight:1, marginBottom:4, textShadow:`0 0 22px ${toneColor}44`}}>
-        {[...(ps.word||ps.char||"")].map((ch,i) => {
-          const cc = charMap[ch];
-          const col = isChinese(ch) ? (cc ? TC(t.dark)[cc.tone]||TC(t.dark)[0] : toneColor) : toneColor;
-          return <span key={i} style={{color:col}}>{ch}</span>;
-        })}
-      </div>
-      <div style={{fontSize:14, color:t.gold, marginBottom:8, fontFamily:"monospace"}}>
-        {ps.segSounds || ps.segPinyin || basic?.pinyin || ""}
-      </div>
-      <WordActions zh={ps.word || ps.char} source={source}
-        sounds={ps.segSounds || ps.detail?.sounds_like || ""}
-        meaning={ps.detail?.definitions?.[0]?.definition || basic?.meanings?.slice(0,2).join(", ") || ""}
-        tones={Object.fromEntries([...(ps.word||ps.char||"")].filter(ch=>charMap[ch]).map(ch=>[ch,charMap[ch].tone]))}/>
-
-      {ps.status==="loading-detail" && !ps.detail && (
-        <div style={{color:t.faint,fontSize:12,paddingTop:6}}><Dots/></div>
-      )}
-
-      {ps.detail && <>
-        {ps.detail.sounds_like && (
-          <div style={{fontSize:14, color:t.text2, fontFamily:"monospace", marginBottom:4}}>
-            "{ps.detail.sounds_like}"
-          </div>
-        )}
-        {ps.detail.pronunciation_note && (
-          <div style={{fontSize:12, color:t.text3, marginBottom:8, lineHeight:1.6}}>
-            {ps.detail.pronunciation_note}
-          </div>
-        )}
-        {ps.detail.era && (
-          <div style={{fontSize:11, color:t.muted, marginBottom:10, fontStyle:"italic"}}>
-            {ps.detail.era}
-          </div>
-        )}
-        {ps.detail.definitions?.length>0 && (
-          <Sec label="Definitions">
-            {ps.detail.definitions.map((m,i)=>(
-              <div key={i} style={{marginBottom:9,paddingBottom:9,borderBottom:`1px solid ${t.surface2}`}}>
-                <span style={{display:"inline-block",background:t.goldBg,borderRadius:3,color:t.gold,fontSize:10,padding:"2px 6px",marginRight:7,fontFamily:"monospace"}}>{m.part_of_speech}</span>
-                <span style={{fontSize:13,color:t.text2,lineHeight:1.6}}>{m.definition}</span>
-              </div>
-            ))}
-          </Sec>
-        )}
-        {ps.detail.etymology && (
-          <Sec label="Origin">
-            <div style={{fontSize:12,color:t.text3,lineHeight:1.8,fontStyle:"italic"}}>{ps.detail.etymology}</div>
-          </Sec>
-        )}
-        {ps.detail.components?.length>0 && (
-          <Sec label="Components">
-            {ps.detail.components.map((c,i)=>(
-              <div key={i} style={{display:"flex",alignItems:"center",gap:10,background:t.bg,borderRadius:4,padding:"5px 9px",marginBottom:4}}>
-                <span style={{fontSize:18,minWidth:22,color:t.text}}>{c.part}</span>
-                <span style={{fontSize:11,color:t.faint,minWidth:46,fontFamily:"monospace"}}>{c.sounds_like||c.pinyin}</span>
-                <span style={{fontSize:12,color:t.muted}}>{c.meaning}</span>
-              </div>
-            ))}
-          </Sec>
-        )}
-        {ps.detail.compounds?.length>0 && (
-          <Sec label="Common Compounds">
-            {ps.detail.compounds.slice(0,4).map((c,i)=>(
-              <div key={i} style={{display:"flex",gap:8,alignItems:"baseline",padding:"5px 0",borderBottom:`1px solid ${t.surface2}`}}>
-                <span style={{fontSize:15,minWidth:38,color:t.text}}>{c.word}</span>
-                <span style={{fontSize:11,color:t.faint,minWidth:50,fontFamily:"monospace"}}>{c.sounds_like||c.pinyin}</span>
-                <span style={{fontSize:12,color:t.muted}}>{c.meaning}</span>
-              </div>
-            ))}
-          </Sec>
-        )}
-        {ps.detail.example && (
-          <Sec label="Example">
-            <div style={{fontSize:13,letterSpacing:"0.04em",marginBottom:2,color:t.text}}>{ps.detail.example.zh}</div>
-            <div style={{fontSize:11,color:t.faint,marginBottom:2,fontFamily:"monospace"}}>{ps.detail.example.sounds_like||ps.detail.example.pinyin}</div>
-            <div style={{fontSize:12,color:t.muted,fontStyle:"italic"}}>{ps.detail.example.en}</div>
-          </Sec>
-        )}
-        {ps.detail.stroke_count && (
-          <div style={{marginTop:10,fontSize:10,color:t.fainter,fontFamily:"monospace"}}>{ps.detail.stroke_count} strokes</div>
-        )}
-      </>}
-    </div>
-  );
-}
 
 /* ── Dictionary components ────────────────────────────────────────── */
 function DictSec({label,children}) {
@@ -756,7 +530,7 @@ No extra lines. No markdown. Just those 5 lines.`,
 
             {/* Mode tabs */}
             <div style={{display:"flex",background:t.bg,borderRadius:6,padding:3,gap:2}}>
-              {[["reader","阅","Reader"],["paste","文","Text"],["dict","词","Dictionary"],["write","写","Write"]].map(([id,zh,lbl])=>(
+              {[["reader","阅","Reader"],["paste","文","Text"],["dict","词","Dictionary"],["write","写","Write"],["journey","西","Journey"]].map(([id,zh,lbl])=>(
                 <button key={id} className="modebtn"
                   onClick={()=>setMode(id)}
                   style={{background:mode===id?t.accent:"transparent",border:"none",color:mode===id?"#fff":t.muted,padding:"7px 14px",borderRadius:4,cursor:"pointer",fontSize:13,fontFamily:"inherit",transition:"all 0.15s"}}>
@@ -932,6 +706,7 @@ No extra lines. No markdown. Just those 5 lines.`,
 
           {/* ════ DICTIONARY ════ */}
           {mode==="write" && <WriteTab/>}
+          {mode==="journey" && <JourneyTab onWord={handleWordClick}/>}
 
           {mode==="dict" && (
             <div style={{maxWidth:700}}>

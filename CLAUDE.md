@@ -15,13 +15,21 @@ Personal Chinese-learning site. React 18 + Vite, hosted on Cloudflare Pages
 - New tabs must fit in the header on a phone screen.
 
 ## How it works
-- All the original app logic is in `src/App.jsx`; new features in `src/features/`,
-  shared theme/helpers in `src/shared.js`.
+- Original app (Reader, Text, Dictionary) is in `src/App.jsx`. Shared pieces:
+  `src/api.js` (Claude calls), `src/components.jsx` (`SegSpan`, `InfoPanel`),
+  `src/shared.js` (theme, tone colours). New tabs live in `src/features/`.
+- Word bank: `src/features/wordbank.js` (localStorage `zidian.wordbank.v1`).
+- Journey to the West: original text from Wikisource, pre-broken-down at build time into
+  `src/data/journey/ch<N>.json`. Rebuild: `node scripts/journey-extract.mjs 1 2 3`, then
+  `node scripts/journey-annotate.mjs` (calls the Worker, ~4¢/page, resumable), then
+  `node scripts/journey-build.mjs`. History cards and English titles are in journey-build.mjs.
+- Chat: `src/features/ChatTab.jsx` talks only to a transport (`src/features/chat/transport.js`).
+  A friends' room transport can be added there later.
 - Claude is called through the proxy Worker in `worker/` (`zidian.yogiborg.workers.dev`,
   deploy with `cd worker && npx wrangler deploy`). The API key is a Worker secret.
 - The Worker only answers requests from the site, its preview URLs and localhost
   (`ALLOWED_ORIGINS`), only for models in `ALLOWED_MODELS`, and caps `max_tokens` at 4000.
-- The model is set once: `MODEL` in `src/App.jsx`. A new model must also be added to
+- The model is set once: `MODEL` in `src/api.js`. A new model must also be added to
   `ALLOWED_MODELS` in `worker/worker.js`.
 - Local dev: `.env` with `VITE_API_URL=https://zidian.yogiborg.workers.dev`, then `npm run dev`.
 

@@ -1,6 +1,8 @@
-import { useState, useRef, useCallback, createContext, useContext } from "react";
+import { useState, useRef, useCallback } from "react";
+import { TC, DARK, LIGHT, Th, useT, isChinese, isChineseText } from "./shared.js";
+import { WordActions } from "./features/WordActions.jsx";
+import WriteTab from "./features/WriteTab.jsx";
 
-/* ── Tone colours ─────────────────────────────────────────────────── */
 // Set VITE_API_URL in your .env file to your Cloudflare Worker URL
 const API_URL = import.meta.env.VITE_API_URL || "https://api.anthropic.com";
 // Claude model + effort used for every request. Change it here only.
@@ -8,32 +10,6 @@ const API_URL = import.meta.env.VITE_API_URL || "https://api.anthropic.com";
 const MODEL = "claude-opus-5-5";
 const EFFORT = "low"; // low = fastest; raise to "medium"/"high" for harder tasks
 
-/* ── Tone colours (theme-aware: call TC(isDark)) ──────────────────── */
-const TC_DARK  = { 1:"#ec134d", 2:"#2adfe8", 3:"#3dd68c", 4:"#6b8af5", 0:"#5c6b5a" };
-const TC_LIGHT = { 1:"#ec134d", 2:"#1ab8c4", 3:"#1a8c56", 4:"#3a58d4", 0:"#5c6b5a" };
-const TC = (dark) => dark ? TC_DARK : TC_LIGHT;
-
-/* ── Theme ────────────────────────────────────────────────────────── */
-const DARK = {
-  dark:true,
-  bg:"#0a0b09", surface:"#121310", surface2:"#1a1b18", border:"#252621",
-  border2:"#1e1f1b", text:"#f2f5f0", text2:"#a8b5a6", text3:"#5c6b5a",
-  muted:"#5c6b5a", faint:"#383a34", fainter:"#21221e", ghost:"#121310",
-  accent:"#ec134d", accentBg:"#ec134d18", accentBorder:"#ec134d40",
-  gold:"#e8b84b", goldTint:"#f5d98a", goldBg:"#e8b84b18",
-  inputBg:"#121310", btnText:"#f2f5f0", scrollThumb:"#21221e",
-};
-const LIGHT = {
-  dark:false,
-  bg:"#f2f5f0", surface:"#edeee8", surface2:"#e3e5dc", border:"#a0a899",
-  border2:"#c8ccbf", text:"#060c04", text2:"#2a3d28", text3:"#5c6b5a",
-  muted:"#5c6b5a", faint:"#c8ccbf", fainter:"#a0a899", ghost:"#edeee8",
-  accent:"#ec134d", accentBg:"#ec134d15", accentBorder:"#ec134d38",
-  gold:"#c4922a", goldTint:"#fbf0d0", goldBg:"#c4922a22",
-  inputBg:"#edeee8", btnText:"#f2f5f0", scrollThumb:"#c8ccbf",
-};
-const Th = createContext(DARK);
-const useT = () => useContext(Th);
 
 /* ── Global CSS ───────────────────────────────────────────────────── */
 const globalCSS = (t) => `
@@ -66,11 +42,10 @@ const globalCSS = (t) => `
     .hdr{flex-wrap:wrap;gap:8px;}
     .mpad{padding:12px 10px!important;}
     .modebtn{padding:7px 10px!important;font-size:12px!important;}
+    .tablbl{display:none;}
   }
 `;
 
-const isChinese = c => /[\u4e00-\u9fff\u3400-\u4dbf]/u.test(c);
-const isChineseText = s => [...s].some(isChinese);
 
 /* ── API helpers ──────────────────────────────────────────────────── */
 async function callAPI(userMsg, systemMsg, maxTokens = 2000) {
@@ -265,7 +240,7 @@ function SegSpan({ seg, charMap, showPinyin, showGloss, isActive, onClick }) {
 }
 
 /* ── Info panel (sidebar for reader, overlay for paste) ──────────── */
-function InfoPanel({ ps, charMap }) {
+function InfoPanel({ ps, charMap, source }) {
   const t = useT();
   const basic = charMap[ps?.char];
   const toneColor = basic ? (TC(t.dark)[basic.tone]||TC(t.dark)[0]) : t.accent;
@@ -289,6 +264,10 @@ function InfoPanel({ ps, charMap }) {
       <div style={{fontSize:14, color:t.gold, marginBottom:8, fontFamily:"monospace"}}>
         {ps.segSounds || ps.segPinyin || basic?.pinyin || ""}
       </div>
+      <WordActions zh={ps.word || ps.char} source={source}
+        sounds={ps.segSounds || ps.detail?.sounds_like || ""}
+        meaning={ps.detail?.definitions?.[0]?.definition || basic?.meanings?.slice(0,2).join(", ") || ""}
+        tones={Object.fromEntries([...(ps.word||ps.char||"")].filter(ch=>charMap[ch]).map(ch=>[ch,charMap[ch].tone]))}/>
 
       {ps.status==="loading-detail" && !ps.detail && (
         <div style={{color:t.faint,fontSize:12,paddingTop:6}}><Dots/></div>
@@ -378,6 +357,7 @@ function DictZh({ d, onLookup }) {
       <div style={{fontSize:50,fontWeight:"bold",lineHeight:1.1,marginBottom:4,color:t.text}}>{d.word}</div>
       {d.traditional&&d.traditional!==d.word&&<div style={{fontSize:12,color:t.faint,marginBottom:4}}>Traditional: {d.traditional}</div>}
       {d.sounds_like&&<div style={{fontSize:16,color:t.text2,fontFamily:"monospace",marginBottom:10}}>"{d.sounds_like}"</div>}
+      <WordActions zh={d.word} source="dict" sounds={d.sounds_like||""} meaning={d.meanings?.[0]?.definition||""} tones={{}}/>
 
       {d.components?.length>0&&<DictSec label="Character Breakdown">
         {d.components.map((c,i)=>(
@@ -776,11 +756,11 @@ No extra lines. No markdown. Just those 5 lines.`,
 
             {/* Mode tabs */}
             <div style={{display:"flex",background:t.bg,borderRadius:6,padding:3,gap:2}}>
-              {[["reader","阅 Reader"],["paste","文 Text"],["dict","词 Dictionary"]].map(([id,lbl])=>(
+              {[["reader","阅","Reader"],["paste","文","Text"],["dict","词","Dictionary"],["write","写","Write"]].map(([id,zh,lbl])=>(
                 <button key={id} className="modebtn"
                   onClick={()=>setMode(id)}
                   style={{background:mode===id?t.accent:"transparent",border:"none",color:mode===id?"#fff":t.muted,padding:"7px 14px",borderRadius:4,cursor:"pointer",fontSize:13,fontFamily:"inherit",transition:"all 0.15s"}}>
-                  {lbl}
+                  {zh}<span className="tablbl"> {lbl}</span>
                 </button>
               ))}
             </div>
@@ -886,7 +866,7 @@ No extra lines. No markdown. Just those 5 lines.`,
                   )}
                 </div>
                 <div className="info-pane">
-                  <InfoPanel ps={panelState} charMap={charMap}/>
+                  <InfoPanel ps={panelState} charMap={charMap} source="reader"/>
                 </div>
               </div>
             </>
@@ -942,7 +922,7 @@ No extra lines. No markdown. Just those 5 lines.`,
                       </div>
                     </div>
                     <div className="info-pane">
-                      <InfoPanel ps={pastePanel} charMap={pasteData.charMap}/>
+                      <InfoPanel ps={pastePanel} charMap={pasteData.charMap} source="text"/>
                     </div>
                   </div>
                 </>
@@ -951,6 +931,8 @@ No extra lines. No markdown. Just those 5 lines.`,
           )}
 
           {/* ════ DICTIONARY ════ */}
+          {mode==="write" && <WriteTab/>}
+
           {mode==="dict" && (
             <div style={{maxWidth:700}}>
               <div style={{display:"flex",gap:10,marginBottom:20}}>

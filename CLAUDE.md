@@ -4,14 +4,22 @@ Personal Chinese-learning site. React 18 + Vite, hosted on Cloudflare Pages
 (`zidian-hbx.pages.dev`), deployed automatically on push to `main`. Plans: `ROADMAP.md`.
 
 ## Rules from the owner
-- Keep Reader, Text, Dictionary working as they do. The look was modernized in Dec 2026
-  (branch `feature/redesign`); new UI should follow that design: colours from `src/shared.js`
-  (all text colours meet 4.5:1 contrast), no text under 12px, no monospace/italic/all-caps
-  for content, Chinese text uses the `zh` class (device Chinese font).
+- Keep Reader, Text, Dictionary working as they do. New UI follows the Dec 2026 design
+  (branch `feature/redesign`):
+  - Brand: the owner's colours in `src/shared.js` (ink-black/sage background, red `#ec134d`).
+    Don't replace them; text colours were only lightened/darkened to meet 4.5:1 contrast.
+    Red is used sparingly: `t.brand` for the glowing 字 logo and glows, `t.btn` (white text)
+    for primary buttons, `t.accent` for red text. Display toggles are neutral, not red.
+  - Type: serif (`FONT_SERIF`) for English prose and headings, `zh` class + `lang="zh-CN"` for
+    Chinese, `ui` class (sans) for small controls. Section labels use the `.label` class /
+    `Label` component (gold, letter-spaced caps). No text under 12px.
+  - Accessibility: tones never rely on colour alone (tone names/marks; `t.tones` lets users
+    switch colours off); clickable words are keyboard buttons; add a `SpeakButton` wherever
+    a learner would want to hear Chinese.
 - Phones: tabs are a bottom bar; the word breakdown (`.info-pane`) is a sheet that slides up
   above it. Give new panes `className={`info-pane${idle ? " idle" : ""}`}` and an `onClose`.
 - Always use the English-style pronunciation spelling (`sounds_like`, e.g. "nee how"),
-  the one labeled Pinyin in the UI. Never switch to standard pinyin. New features use it too.
+  labeled "Sounds" in the UI (it used to say Pinyin). Never switch to standard pinyin. New features use it too.
 - Reuse the clickable-word display (`SegSpan`) and breakdown panel (`InfoPanel`) for any new
   Chinese text.
 - No user accounts; store data in localStorage.

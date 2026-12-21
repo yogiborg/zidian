@@ -3,7 +3,7 @@
 // so a friends' shared-room transport can be added later without changing this screen.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT, isChinese } from "../shared.js";
-import { SegSpan, InfoPanel, Dots, attachPunct } from "../components.jsx";
+import { SegSpan, InfoPanel, Dots, attachPunct, SpeakButton, Label } from "../components.jsx";
 import { WukongTransport, GREETING, WUKONG, newId, suggestChinese } from "./chat/transport.js";
 
 const KEY = "zidian.chat.v1";
@@ -83,8 +83,8 @@ export default function ChatTab({ onWord }) {
   };
 
   const card = { background: t.surface, border: `1px solid ${t.border}`, borderRadius: 8 };
-  const toggle = (on) => ({ background: on ? t.accentBg : "transparent", border: `1px solid ${on ? t.accentBorder : t.border}`, color: on ? t.accent : t.muted, borderRadius: 14, padding: "3px 10px", fontSize: 13, cursor: "pointer", fontFamily: "inherit" });
-  const btn = { background: t.accent, border: "none", color: t.btnText, borderRadius: 8, padding: "9px 16px", fontSize: 15, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 };
+  const toggle = (on) => ({ background: on ? t.surface2 : "transparent", border: `1px solid ${on ? t.text3 : t.border}`, color: on ? t.text : t.muted, borderRadius: 20, padding: "6px 13px", fontSize: 14, fontWeight: on ? 600 : 400, cursor: "pointer", minHeight: 36 });
+  const btn = { background: t.btn, border: "none", color: t.btnText, borderRadius: 8, padding: "9px 16px", fontSize: 15, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 };
   const ghost = { background: t.surface2, border: `1px solid ${t.border}`, color: t.text2, borderRadius: 8, padding: "8px 12px", fontSize: 14, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 };
   const field = { flex: 1, minWidth: 0, background: t.inputBg, border: `1px solid ${t.border}`, borderRadius: 8, color: t.text, padding: "9px 12px", fontSize: 15, fontFamily: "inherit", resize: "none" };
 
@@ -97,8 +97,8 @@ export default function ChatTab({ onWord }) {
           <div style={{ fontSize: 13, color: t.muted }}>The Monkey King · speaks simple Chinese</div>
         </div>
         <span style={{ flex: 1 }} />
-        <button style={toggle(showPinyin)} onClick={() => setShowPinyin((v) => !v)}>Pinyin</button>
-        <button style={toggle(showGloss)} onClick={() => setShowGloss((v) => !v)}>Gloss</button>
+        <button style={toggle(showPinyin)} aria-pressed={showPinyin} onClick={() => setShowPinyin((v) => !v)}>{showPinyin ? "✓ " : ""}Sounds</button>
+        <button style={toggle(showGloss)} aria-pressed={showGloss} onClick={() => setShowGloss((v) => !v)}>{showGloss ? "✓ " : ""}Meanings</button>
         <button style={toggle(false)} onClick={clear}>Clear</button>
       </div>
 
@@ -117,15 +117,18 @@ export default function ChatTab({ onWord }) {
                           isActive={panel.word === s.zh} onClick={() => onWord(s, cache, setPanel)} />
                       ))}
                     </div>
-                    {m.en && (
-                      <div style={{ textAlign: mine ? "right" : "left" }}>
-                        <button onClick={() => setShowEn((v) => ({ ...v, [m.id]: !v[m.id] }))}
+                    {(m.en || !mine) && (<>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: mine ? "flex-end" : "flex-start" }}>
+                        {!m.pending && <SpeakButton text={m.zh} size={28} label="Play message" />}
+                        {m.en && <button onClick={() => setShowEn((v) => ({ ...v, [m.id]: !v[m.id] }))}
                           style={{ background: "transparent", border: "none", color: t.muted, fontSize: 13, cursor: "pointer", padding: "4px 0" }}>
                           {showEn[m.id] ? "▾ EN" : "▸ EN"}
-                        </button>
+                        </button>}
+                      </div>
+                      <div style={{ textAlign: mine ? "right" : "left" }}>
                         {showEn[m.id] && <div style={{ fontSize: 14, color: t.muted, marginTop: 2 }}>{m.en}</div>}
                       </div>
-                    )}
+                    </>)}
                   </div>
                 </div>
               );
@@ -146,7 +149,7 @@ export default function ChatTab({ onWord }) {
 
           {/* Helper: English / mixed → suggested Chinese */}
           <div style={{ ...card, padding: "12px 14px", marginTop: 10 }}>
-            <div style={{ fontSize: 12, color: t.gold, fontWeight:600, marginBottom: 8 }}>Helper · say it in English or mix</div>
+            <Label style={{ marginBottom: 8 }}>Helper · say it in English or mix</Label>
             <div style={{ display: "flex", gap: 8 }}>
               <input value={helper} onChange={(e) => setHelper(e.target.value)} style={{ ...field, fontSize: 14 }}
                 placeholder="e.g. I want to eat a 桃子 too"

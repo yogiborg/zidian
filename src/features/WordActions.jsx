@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useT, isChinese } from "../shared.js";
 import { useWordBank, saveWord, removeWord } from "./wordbank.js";
 import WritePad from "./WritePad.jsx";
+import { SpeakButton } from "../components.jsx";
 
 export function WordActions({ zh, sounds, meaning, tones, source }) {
   const t = useT();
@@ -15,7 +16,7 @@ export function WordActions({ zh, sounds, meaning, tones, source }) {
     background: active ? t.goldBg : t.surface2,
     border: `1px solid ${active ? t.gold : t.border}`,
     color: active ? t.gold : t.text2,
-    borderRadius: 8, padding: "5px 11px", fontSize: 14, cursor: "pointer", fontFamily: "inherit",
+    borderRadius: 10, padding: "8px 14px", fontSize: 14, cursor: "pointer", minHeight: 40,
   });
 
   return (
@@ -31,7 +32,7 @@ export function WordActions({ zh, sounds, meaning, tones, source }) {
       {writing && (
         <Modal onClose={() => setWriting(false)}>
           <div style={{ textAlign: "center", marginBottom: 10 }}>
-            {sounds && <div style={{ fontSize: 14, color: t.gold }}>{sounds}</div>}
+            {sounds && <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 8, fontSize: 16, color: t.gold }}>{sounds}<SpeakButton text={zh} size={30} /></div>}
             {meaning && <div style={{ fontSize: 14, color: t.muted }}>{meaning}</div>}
           </div>
           <WritePad word={zh} tones={tones} mode="learn" />

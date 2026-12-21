@@ -1,8 +1,8 @@
 import { useState, useRef, useCallback } from "react";
-import { TC, DARK, LIGHT, Th, useT, isChinese, isChineseText, FONT_UI, FONT_ZH } from "./shared.js";
+import { TC, TONE_MARK, DARK, LIGHT, Th, useT, isChinese, isChineseText, FONT_UI, FONT_ZH, FONT_SERIF } from "./shared.js";
 import { WordActions } from "./features/WordActions.jsx";
 import { callAPI, callAPIText, fetchWordDetail } from "./api.js";
-import { Dots, Sec, SegSpan, InfoPanel, attachPunct } from "./components.jsx";
+import { Dots, Sec, SegSpan, InfoPanel, attachPunct, Label, SpeakButton } from "./components.jsx";
 import WriteTab from "./features/WriteTab.jsx";
 import JourneyTab from "./features/JourneyTab.jsx";
 import ChatTab from "./features/ChatTab.jsx";
@@ -11,9 +11,15 @@ import ChatTab from "./features/ChatTab.jsx";
 const globalCSS = (t) => `
   *{box-sizing:border-box;margin:0;padding:0;}
   html{-webkit-text-size-adjust:100%;}
-  body{background:${t.bg};color:${t.text};font-family:${FONT_UI};font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;}
+  body{background:${t.bg};color:${t.text};font-family:${FONT_SERIF};font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;}
   .zh{font-family:${FONT_ZH};}
-  input,textarea,button,select{font:inherit;}
+  .ui,input,textarea,button,select{font-family:${FONT_UI};}
+  input,textarea,button,select{font-size:inherit;line-height:inherit;}
+  .label{font-family:${FONT_UI};font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:${t.gold};line-height:1.3;}
+  .clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+  .skip{position:absolute;left:-999px;top:8px;z-index:100;background:${t.btn};color:${t.btnText};padding:10px 16px;border-radius:10px;}
+  .skip:focus{left:12px;}
+  ::selection{background:${t.brand}55;}
   input::placeholder,textarea::placeholder{color:${t.faint};}
   input:focus,textarea:focus{border-color:${t.accent} !important;outline:none;box-shadow:0 0 0 3px ${t.accentBg};}
   :focus-visible{outline:2px solid ${t.accent};outline-offset:2px;border-radius:6px;}
@@ -28,7 +34,7 @@ const globalCSS = (t) => `
   @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
   @keyframes toastIn{from{opacity:0;transform:translateX(-50%) translateY(8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
   @keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
-  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:${t.accent};animation:pulse 1.2s ease-in-out infinite;}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:${t.brand};animation:pulse 1.2s ease-in-out infinite;}
   .dot:nth-child(2){animation-delay:.2s}.dot:nth-child(3){animation-delay:.4s}
   .fade-in{animation:fadeIn .2s ease both;}
 
@@ -39,8 +45,8 @@ const globalCSS = (t) => `
   .modebtn{display:flex;align-items:center;gap:6px;background:transparent;border:none;color:${t.muted};padding:7px 12px;border-radius:9px;cursor:pointer;font-size:14px;font-weight:500;white-space:nowrap;}
   .modebtn:hover{color:${t.text};background:${t.surface};}
   .modebtn[aria-current="page"]{background:${t.surface};color:${t.text};box-shadow:0 1px 2px #0003;}
-  .modebtn .tabzh{font-family:${FONT_ZH};font-size:16px;}
-  .modebtn[aria-current="page"] .tabzh{color:${t.accent};}
+  .modebtn .tabzh{font-family:${FONT_ZH};font-size:17px;font-weight:700;}
+  .modebtn[aria-current="page"] .tabzh{color:${t.brand};text-shadow:0 0 12px ${t.brand}66;}
 
   /* Reading layout */
   .reader-layout{display:flex;gap:24px;align-items:flex-start;}
@@ -150,7 +156,7 @@ TONE is 1-4 or 0. HSK is 1-6 or 0 if unknown. Output ONLY the lines.`,
 function DictSec({label,children}) {
   const t = useT();
   return <div style={{marginTop:14,paddingTop:14,borderTop:`1px solid ${t.border}`}}>
-    <div style={{fontSize:12,color:t.gold,fontWeight:600,marginBottom:7}}>{label}</div>
+    <div className="label" style={{marginBottom:8}}>{label}</div>
     {children}
   </div>;
 }
@@ -159,9 +165,9 @@ function DictZh({ d, onLookup }) {
   const t = useT();
   return (
     <div style={{background:t.surface,border:`1px solid ${t.border}`,borderRadius:14,padding:"22px 24px"}}>
-      <div style={{fontSize:50,fontWeight:"bold",lineHeight:1.1,marginBottom:4,color:t.text}}>{d.word}</div>
+      <div style={{display:"flex",alignItems:"center",gap:14,marginBottom:4}}><div className="zh" lang="zh-CN" style={{fontSize:54,fontWeight:700,lineHeight:1.1,color:t.text}}>{d.word}</div><SpeakButton text={d.word} size={40}/></div>
       {d.traditional&&d.traditional!==d.word&&<div style={{fontSize:14,color:t.faint,marginBottom:4}}>Traditional: {d.traditional}</div>}
-      {d.sounds_like&&<div style={{fontSize:16,color:t.text2,marginBottom:10}}>"{d.sounds_like}"</div>}
+      {d.sounds_like&&<div style={{fontSize:18,color:t.gold,marginBottom:10}}>{d.sounds_like}</div>}
       <WordActions zh={d.word} source="dict" sounds={d.sounds_like||""} meaning={d.meanings?.[0]?.definition||""} tones={{}}/>
 
       {d.components?.length>0&&<DictSec label="Character Breakdown">
@@ -223,7 +229,7 @@ function DictEn({ d, onLookup }) {
   return (
     <div style={{background:t.surface,border:`1px solid ${t.border}`,borderRadius:14,padding:"22px 24px"}}>
       <div style={{fontSize:38,fontWeight:"bold",lineHeight:1.1,marginBottom:4,color:t.text}}>{d.english_word}</div>
-      <div style={{fontSize:13,color:t.faint,fontWeight:600,marginBottom:18}}>English → Chinese</div>
+      <div className="label" style={{marginBottom:18}}>English → Chinese</div>
       {d.entries?.map((entry,ei)=>(
         <div key={ei} style={{marginBottom:22,paddingBottom:22,borderBottom:`1px solid ${t.border}`}}>
           <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:12}}>
@@ -254,7 +260,7 @@ function DictEn({ d, onLookup }) {
       ))}
       {d.usage_note&&(
         <div style={{background:t.bg,borderRadius:10,padding:"12px 14px",border:`1px solid ${t.border}`}}>
-          <div style={{fontSize:12,color:t.gold,fontWeight:600,marginBottom:6}}>Usage Note</div>
+          <div className="label" style={{marginBottom:6}}>Usage Note</div>
           <div style={{fontSize:15,color:t.text3,lineHeight:1.7}}>{d.usage_note}</div>
         </div>
       )}
@@ -266,9 +272,10 @@ function DictEn({ d, onLookup }) {
 function makeS(t) {
   return {
     inp: {background:t.inputBg,border:`1px solid ${t.border}`,borderRadius:12,color:t.text,padding:"12px 14px",fontSize:16,flex:1,minWidth:0},
-    btn: {background:t.accent,border:"none",borderRadius:12,color:t.btnText,padding:"12px 20px",fontSize:15,cursor:"pointer",fontWeight:600,whiteSpace:"nowrap",minHeight:46},
+    btn: {background:t.btn,border:"none",borderRadius:12,color:t.btnText,padding:"12px 20px",fontSize:15,cursor:"pointer",fontWeight:600,whiteSpace:"nowrap",minHeight:46,boxShadow:`0 0 18px ${t.brand}33`},
     outBtn: {background:t.surface,border:`1px solid ${t.border}`,borderRadius:12,color:t.text2,padding:"11px 16px",fontSize:15,cursor:"pointer",whiteSpace:"nowrap",minHeight:44},
-    toggle: (on) => ({background:on?t.accentBg:t.surface,border:`1px solid ${on?t.accentBorder:t.border}`,borderRadius:20,color:on?t.accent:t.text3,padding:"7px 14px",fontSize:14,fontWeight:on?600:400,cursor:"pointer",minHeight:36}),
+    // Display toggles are quiet (they're settings, not actions): neutral, with a check when on.
+    toggle: (on) => ({background:on?t.surface2:"transparent",border:`1px solid ${on?t.text3:t.border}`,borderRadius:20,color:on?t.text:t.muted,padding:"6px 13px",fontSize:14,fontWeight:on?600:400,cursor:"pointer",minHeight:36}),
     sugg: {background:t.surface,border:`1px solid ${t.border}`,borderRadius:20,color:t.text2,padding:"8px 14px",fontSize:15,cursor:"pointer",minHeight:38},
     card: {background:t.surface,border:`1px solid ${t.border}`,borderRadius:14,padding:"22px 24px",marginBottom:14},
   };
@@ -277,6 +284,20 @@ function makeS(t) {
 const READER_SUGG = ["冰 Ice","饺子 Dumplings","太空 Space","功夫 Kung Fu","茶 Tea","书法 Calligraphy","龙舟 Dragon Boat","半导体 Semiconductors"];
 const DICT_SUGG_ZH = ["水","龙","爱","学","冰","心"];
 const DICT_SUGG_EN = ["can","light","time","know"];
+
+// Tone key: colour, tone mark and name together, so it works without colour too.
+function ToneKey() {
+  const t = useT();
+  return (
+    <div className="ui" style={{display:"flex",gap:12,marginLeft:4,alignItems:"center",flexWrap:"wrap"}} aria-label="Tone key">
+      {[[1,"high"],[2,"rising"],[3,"dipping"],[4,"falling"]].map(([tone,lbl])=>(
+        <span key={tone} style={{display:"flex",alignItems:"center",gap:4,fontSize:13,color:t.text3}}>
+          <span aria-hidden="true" style={{fontWeight:800,fontSize:15,color:t.tones?TC(t.dark)[tone]:t.text2}}>{TONE_MARK[tone]}</span>{lbl}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 /* ═══════════════════════════════════════════════════════════════════ */
 export default function Zidian() {
@@ -287,7 +308,10 @@ export default function Zidian() {
     return window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true;
   });
   const setDark = (f) => setDarkState(d => { const v = typeof f === "function" ? f(d) : f; localStorage.setItem("zidian.theme", v ? "dark" : "light"); return v; });
-  const t = dark ? DARK : LIGHT;
+  // Tone colours on/off (some people find the colours distracting); remembered.
+  const [tones, setTonesState] = useState(() => localStorage.getItem("zidian.tones") !== "off");
+  const setTones = (v) => { setTonesState(v); localStorage.setItem("zidian.tones", v ? "on" : "off"); };
+  const t = { ...(dark ? DARK : LIGHT), tones };
   const S = makeS(t);
 
   const [mode, setMode] = useState("reader");
@@ -548,18 +572,19 @@ No extra lines. No markdown. Just those 5 lines.`,
 
       <div style={{background:t.bg,color:t.text,minHeight:"100vh",display:"flex",flexDirection:"column"}}>
 
+        <a className="skip ui" href="#main">Skip to content</a>
         {/* Header */}
         <header className="hdr">
           <div className="hdr-in">
-            <div style={{display:"flex",alignItems:"center",gap:10}}>
-              <span className="zh" aria-hidden="true" style={{display:"grid",placeItems:"center",width:36,height:36,borderRadius:10,background:t.accent,color:t.btnText,fontSize:21,fontWeight:700}}>字</span>
-              <div style={{lineHeight:1.2}}>
-                <div style={{fontSize:16,fontWeight:700,color:t.text,letterSpacing:"-0.01em"}}>Zìdiǎn</div>
-                <div className="tagline" style={{fontSize:14,color:t.muted}}>Interactive Chinese Reader</div>
+            <div style={{display:"flex",alignItems:"center",gap:12}}>
+              <span className="zh" aria-hidden="true" style={{fontSize:34,fontWeight:700,lineHeight:1,color:t.brand,textShadow:`0 0 18px ${t.brand}66`}}>字</span>
+              <div style={{lineHeight:1.25}}>
+                <div className="ui" style={{fontSize:14,fontWeight:800,letterSpacing:"0.28em",color:t.accent}}>ZÌDIǍN</div>
+                <div className="tagline" style={{fontSize:13,color:t.muted}}>Chinese, one word at a time</div>
               </div>
             </div>
 
-            <div style={{display:"flex",alignItems:"center",gap:10}}>
+            <div style={{display:"flex",alignItems:"center",gap:8}}>
               <nav className="tabbar" aria-label="Sections">
                 {[["reader","阅","Reader"],["paste","文","Text"],["dict","词","Dictionary"],["write","写","Write"],["journey","西","Journey"],["chat","聊","Chat"]].map(([id,zh,lbl])=>(
                   <button key={id} className="modebtn" onClick={()=>setMode(id)} aria-current={mode===id?"page":undefined}>
@@ -567,39 +592,37 @@ No extra lines. No markdown. Just those 5 lines.`,
                   </button>
                 ))}
               </nav>
+              {/* Tone colours on/off */}
+              <button onClick={()=>setTones(!tones)} aria-pressed={tones} aria-label="Tone colours" title={tones ? "Hide tone colours" : "Show tone colours"}
+                style={{display:"flex",alignItems:"center",gap:2,height:40,padding:"0 10px",flexShrink:0,background:t.surface2,border:`1px solid ${t.border}`,borderRadius:10,cursor:"pointer"}}>
+                {[1,2,3,4].map(n=><span key={n} aria-hidden="true" style={{width:6,height:16,borderRadius:3,background:tones?TC(t.dark)[n]:t.fainter}}/>)}
+              </button>
               {/* Dark/light toggle */}
               <button onClick={()=>setDark(d=>!d)} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} title={dark ? "Light mode" : "Dark mode"}
-                style={{display:"grid",placeItems:"center",width:38,height:38,flexShrink:0,background:t.surface2,border:`1px solid ${t.border}`,borderRadius:10,color:t.text2,fontSize:17,cursor:"pointer"}}>
+                style={{display:"grid",placeItems:"center",width:40,height:40,flexShrink:0,background:t.surface2,border:`1px solid ${t.border}`,borderRadius:10,color:t.text2,fontSize:17,cursor:"pointer"}}>
                 {dark ? "☀" : "☾"}
               </button>
             </div>
           </div>
         </header>
 
-        <main className="mpad" style={{flex:1,padding:"24px 20px 40px",maxWidth:1140,width:"100%",margin:"0 auto"}}>
+        <main id="main" className="mpad" style={{flex:1,padding:"24px 20px 40px",maxWidth:1140,width:"100%",margin:"0 auto"}}>
 
           {/* ════ READER ════ */}
           {mode==="reader" && (
             <>
               <div style={{display:"flex",gap:10,marginBottom:12,flexWrap:"wrap"}}>
                 <input style={S.inp} value={topicInput} onChange={e=>setTopicInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&generateArticle()} placeholder="Enter any topic…"/>
-                <button style={S.btn} onClick={generateArticle} disabled={articleLoading||moreLoading}>
-                  {articleLoading ? <Dots/> : sections.length ? "↺ New" : "生成 Generate"}
+                <button id="gen-btn" style={S.btn} onClick={generateArticle} disabled={articleLoading||moreLoading}>
+                  {articleLoading ? <Dots/> : sections.length ? "New passage" : "生成 Generate"}
                 </button>
               </div>
 
               {(sections.length>0 || articleLoading) && (
                 <div style={{display:"flex",gap:8,marginBottom:14,flexWrap:"wrap",alignItems:"center"}}>
-                  <button onClick={()=>setShowPinyin(v=>!v)} style={S.toggle(showPinyin)}>{showPinyin?"✓ ":""}拼 Pinyin</button>
-                  <button onClick={()=>setShowGloss(v=>!v)} style={S.toggle(showGloss)}>{showGloss?"✓ ":""}英 English</button>
-                  <div style={{display:"flex",gap:10,marginLeft:4,alignItems:"center"}}>
-                    {[[1,"1st"],[2,"2nd"],[3,"3rd"],[4,"4th"]].map(([tone,lbl])=>(
-                      <span key={lbl} style={{display:"flex",alignItems:"center",gap:4,fontSize:13,color:t.text3}}>
-                        <span style={{width:8,height:8,borderRadius:"50%",background:TC(t.dark)[tone],display:"inline-block",flexShrink:0}}/>
-                        {lbl}
-                      </span>
-                    ))}
-                  </div>
+                  <button onClick={()=>setShowPinyin(v=>!v)} style={S.toggle(showPinyin)} aria-pressed={showPinyin}>{showPinyin?"✓ ":""}Sounds</button>
+                  <button onClick={()=>setShowGloss(v=>!v)} style={S.toggle(showGloss)} aria-pressed={showGloss}>{showGloss?"✓ ":""}Meanings</button>
+                  <ToneKey/>
                 </div>
               )}
 
@@ -613,7 +636,7 @@ No extra lines. No markdown. Just those 5 lines.`,
                   )}
                   {articleError && !articleLoading && (
                     <div style={{background:dark?"#1A0E0E":"#FFF0F0",border:`1px solid ${dark?"#4A2020":"#E0A0A0"}`,borderRadius:14,padding:"16px 20px",color:dark?"#C06060":"#A02020",fontSize:15,lineHeight:1.7,marginBottom:12}}>
-                      <strong>Generation failed.</strong>
+                      <strong>Couldn't write a passage.</strong>
                       <div style={{marginTop:6,fontSize:13,wordBreak:"break-all"}}>{articleError}</div>
                       <button onClick={generateArticle} style={{...S.btn,marginTop:10,fontSize:14,padding:"6px 14px"}}>Retry</button>
                     </div>
@@ -623,14 +646,14 @@ No extra lines. No markdown. Just those 5 lines.`,
                     return (
                       <div key={si} className="fade-in" style={S.card}>
                         {/* Header row — always visible, click to collapse */}
-                        <div onClick={()=>toggleCollapse(si)}
+                        <div role="button" tabIndex={0} aria-expanded={!isCollapsed} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();toggleCollapse(si);}}} onClick={()=>toggleCollapse(si)}
                           style={{display:"flex",alignItems:"center",justifyContent:"space-between",cursor:"pointer",marginBottom:isCollapsed?0:12}}>
                           <div>
-                            {si>0 && <div style={{fontSize:12,color:t.gold,fontWeight:600,marginBottom:3,opacity:0.7}}>▸ {sec.angle}</div>}
+                            {si>0 && <div className="label" style={{marginBottom:4}}>{sec.angle}</div>}
                             <span style={{fontSize:19,fontWeight:"bold",color:t.text}}>{sec.title_zh}</span>
                             <span style={{fontSize:13,color:t.muted,fontWeight:600,marginLeft:10}}>{sec.title_en}</span>
                           </div>
-                          <span style={{fontSize:14,color:t.fainter,marginLeft:12,flexShrink:0}}>{isCollapsed ? "▸" : "▾"}</span>
+                          <span aria-hidden="true" style={{display:"grid",placeItems:"center",width:32,height:32,borderRadius:16,background:t.surface2,fontSize:13,color:t.text2,marginLeft:12,flexShrink:0}}>{isCollapsed ? "▸" : "▾"}</span>
                         </div>
                         {/* Collapsible body */}
                         {!isCollapsed && <>
@@ -663,13 +686,20 @@ No extra lines. No markdown. Just those 5 lines.`,
                     </div>
                   )}
                   {!sections.length && !articleLoading && !articleError && (
-                    <div style={{textAlign:"center",padding:"40px 20px"}}>
-                      <div style={{fontSize:60,color:t.ghost,marginBottom:12,lineHeight:1}}>阅</div>
-                      <div style={{fontSize:15,color:t.faint,marginBottom:16,lineHeight:1.8}}>
-                        Generate a passage on any topic.<br/>Click any word to copy it and see its breakdown.
-                      </div>
-                      <div style={{display:"flex",flexWrap:"wrap",gap:8,justifyContent:"center"}}>
-                        {READER_SUGG.map(s=><button key={s} style={S.sugg} onClick={()=>setTopicInput(s.split(" ")[0])}>{s}</button>)}
+                    <div className="fade-in" style={{...S.card,padding:"28px 24px"}}>
+                      <div className="zh" aria-hidden="true" style={{fontSize:44,color:t.brand,lineHeight:1,marginBottom:12,textShadow:`0 0 18px ${t.brand}55`}}>阅</div>
+                      <h1 style={{fontSize:24,fontWeight:700,color:t.text,marginBottom:6}}>Start here</h1>
+                      <p style={{fontSize:16,color:t.text2,marginBottom:18,lineHeight:1.6}}>Read a short Chinese passage about anything you like. You don't need to know any Chinese yet.</p>
+                      <ol className="ui" style={{listStyle:"none",display:"grid",gap:10,marginBottom:22}}>
+                        {[["1","Pick a topic below, or type your own, and press Generate."],["2","Tap any word to hear it, see what it means, and how it's built."],["3","Press ☆ Save on words you want to keep. Practise writing them in 写 Write."]].map(([n,txt])=>(
+                          <li key={n} style={{display:"flex",gap:12,alignItems:"flex-start",fontSize:15,color:t.text2,lineHeight:1.5}}>
+                            <span aria-hidden="true" style={{display:"grid",placeItems:"center",width:26,height:26,flexShrink:0,borderRadius:13,background:t.accentBg,border:`1px solid ${t.accentBorder}`,color:t.accent,fontWeight:700,fontSize:13}}>{n}</span>{txt}
+                          </li>
+                        ))}
+                      </ol>
+                      <Label style={{marginBottom:10}}>Try a topic</Label>
+                      <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
+                        {READER_SUGG.map(s=><button key={s} style={S.sugg} onClick={()=>{setTopicInput(s.split(" ")[0]); setTimeout(()=>document.getElementById("gen-btn")?.click(),0);}}><span className="zh" lang="zh-CN">{s.split(" ")[0]}</span> {s.split(" ").slice(1).join(" ")}</button>)}
                       </div>
                     </div>
                   )}
@@ -704,8 +734,9 @@ No extra lines. No markdown. Just those 5 lines.`,
                 <>
                   <div style={{display:"flex",gap:8,marginBottom:14,flexWrap:"wrap",alignItems:"center"}}>
                     <button onClick={()=>{setPasteData(null);setPasteInput("");}} style={S.outBtn}>← New text</button>
-                    <button onClick={()=>setPastePinyin(v=>!v)} style={S.toggle(pastePinyin)}>{pastePinyin?"✓ ":""}拼 Pinyin</button>
-                    <button onClick={()=>setPasteGloss(v=>!v)} style={S.toggle(pasteGloss)}>{pasteGloss?"✓ ":""}英 English</button>
+                    <button onClick={()=>setPastePinyin(v=>!v)} style={S.toggle(pastePinyin)} aria-pressed={pastePinyin}>{pastePinyin?"✓ ":""}Sounds</button>
+                    <button onClick={()=>setPasteGloss(v=>!v)} style={S.toggle(pasteGloss)} aria-pressed={pasteGloss}>{pasteGloss?"✓ ":""}Meanings</button>
+                    <ToneKey/>
 
                   </div>
 
@@ -714,7 +745,7 @@ No extra lines. No markdown. Just those 5 lines.`,
                       <div style={S.card}>
                         <div style={{display:"flex",gap:24,alignItems:"flex-start"}}>
                           <div style={{flex:"1 1 55%",minWidth:0}}>
-                            <div style={{fontSize:12,color:t.faint,fontWeight:600,marginBottom:10}}>中文</div>
+                            <div className="label" style={{marginBottom:10}}>Chinese · 中文</div>
                             <div style={{display:"flex",flexWrap:"wrap",alignItems:"flex-start",rowGap:6,wordBreak:"break-word"}}>
                               {attachPunct(pasteData.segments).map((seg,i)=>(
                                 <SegSpan key={i} seg={seg} charMap={pasteData.charMap} showPinyin={pastePinyin} showGloss={pasteGloss}
@@ -724,7 +755,7 @@ No extra lines. No markdown. Just those 5 lines.`,
                             </div>
                           </div>
                           <div style={{flex:"0 0 38%",minWidth:180,borderLeft:`1px solid ${t.border}`,paddingLeft:20}}>
-                            <div style={{fontSize:12,color:t.faint,fontWeight:600,marginBottom:10}}>English</div>
+                            <div className="label" style={{marginBottom:10}}>English</div>
                             <div style={{fontSize:15,color:t.faint,lineHeight:1.9}}>{pasteData.translation}</div>
                           </div>
                         </div>

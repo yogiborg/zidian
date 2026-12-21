@@ -3,7 +3,7 @@
 // Tapping a word shows its spelling instantly; the full breakdown loads like everywhere else.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT, isChinese } from "../shared.js";
-import { SegSpan, InfoPanel, Dots, attachPunct } from "../components.jsx";
+import { SegSpan, InfoPanel, Dots, attachPunct, SpeakButton, Label } from "../components.jsx";
 import index from "../data/journey/index.json";
 
 const KEY = "zidian.journey.v1";
@@ -64,8 +64,8 @@ export default function JourneyTab({ onWord }) {
 
   const card = { background: t.surface, border: `1px solid ${t.border}`, borderRadius: 14, padding: "18px 20px", marginBottom: 12 };
   const nav = { background: t.surface2, border: `1px solid ${t.border}`, color: t.text2, borderRadius: 8, padding: "8px 16px", fontSize: 16, cursor: "pointer", fontFamily: "inherit" };
-  const toggle = (on) => ({ background: on ? t.accentBg : "transparent", border: `1px solid ${on ? t.accentBorder : t.border}`, color: on ? t.accent : t.muted, borderRadius: 14, padding: "3px 10px", fontSize: 13, cursor: "pointer", fontFamily: "inherit" });
-  const label = { fontSize: 12, color: t.gold, fontWeight:600, cursor: "pointer", userSelect: "none" };
+  const toggle = (on) => ({ background: on ? t.surface2 : "transparent", border: `1px solid ${on ? t.text3 : t.border}`, color: on ? t.text : t.muted, borderRadius: 20, padding: "6px 13px", fontSize: 14, fontWeight: on ? 600 : 400, cursor: "pointer", minHeight: 36 });
+  const label = { cursor: "pointer", userSelect: "none", background: "none", border: "none", padding: "4px 0", textAlign: "left" };
 
   const words = (segs, big) => (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", rowGap: big ? 8 : 4, wordBreak: "break-word", zoom: big ? 1 : 0.88 }}>
@@ -89,8 +89,8 @@ export default function JourneyTab({ onWord }) {
             style={{ ...toggle(c.n === pos.chapter), fontSize: 15, padding: "5px 12px" }}>第{CN_NUM[c.n] || c.n}回</button>
         ))}
         <span style={{ flex: 1 }} />
-        <button style={toggle(showPinyin)} onClick={() => setShowPinyin((v) => !v)}>Pinyin</button>
-        <button style={toggle(showGloss)} onClick={() => setShowGloss((v) => !v)}>Gloss</button>
+        <button style={toggle(showPinyin)} aria-pressed={showPinyin} onClick={() => setShowPinyin((v) => !v)}>{showPinyin ? "✓ " : ""}Sounds</button>
+        <button style={toggle(showGloss)} aria-pressed={showGloss} onClick={() => setShowGloss((v) => !v)}>{showGloss ? "✓ " : ""}Meanings</button>
       </div>
 
       <div className="reader-layout">
@@ -106,7 +106,7 @@ export default function JourneyTab({ onWord }) {
           {chapter && (
             <>
               <div style={{ marginBottom: 10 }}>
-                <div style={{ fontSize: 13, color: t.gold }}>西游记 · 第{CN_NUM[chapter.n]}回</div>
+                <div className="label zh" lang="zh-CN" style={{ letterSpacing: "0.12em" }}>西游记 · 第{CN_NUM[chapter.n]}回</div>
                 <div style={{ fontSize: 18, color: t.text, fontWeight: "bold", margin: "2px 0" }}>{chapter.title}</div>
                 <div style={{ fontSize: 14, color: t.muted }}>{chapter.title_en}</div>
               </div>
@@ -114,19 +114,22 @@ export default function JourneyTab({ onWord }) {
               {page && (
                 <div key={`${chapter.n}-${pos.page}`} className="fade-in">
                   <div style={{ ...card, ...(page.t === "v" ? { borderLeft: `3px solid ${t.gold}`, background: t.surface } : {}) }}>
-                    {page.t === "v" && <div style={{ ...label, cursor: "default", marginBottom: 6 }}>Verse · 诗</div>}
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6, minHeight: 34 }}>
+                      <Label>{page.t === "v" ? "Verse · 诗" : "Original · 原文"}</Label>
+                      <SpeakButton text={page.s.map((x) => x[0]).join("").replace(/\n/g, "")} label="Play this page" />
+                    </div>
                     {words(page.s, true)}
                   </div>
 
                   {page.m && (
                     <div style={card}>
-                      <div style={label} onClick={() => setOpen((o) => ({ ...o, modern: !o.modern }))}>{open.modern ? "▾" : "▸"} Plain modern Chinese · 白话</div>
+                      <button className="label" style={label} aria-expanded={open.modern} onClick={() => setOpen((o) => ({ ...o, modern: !o.modern }))}>{open.modern ? "▾" : "▸"} Plain modern Chinese · 白话</button>
                       {open.modern && <div style={{ marginTop: 6 }}>{words(page.ms, false)}</div>}
                     </div>
                   )}
 
                   <div style={card}>
-                    <div style={label} onClick={() => setOpen((o) => ({ ...o, english: !o.english }))}>{open.english ? "▾" : "▸"} English</div>
+                    <button className="label" style={label} aria-expanded={open.english} onClick={() => setOpen((o) => ({ ...o, english: !o.english }))}>{open.english ? "▾" : "▸"} English</button>
                     {open.english && (
                       <div style={{ marginTop: 8, fontSize: 15, lineHeight: 1.7 }}>
                         <div style={{ color: t.text2 }}>{page.nat}</div>
@@ -139,7 +142,7 @@ export default function JourneyTab({ onWord }) {
 
                   {page.notes?.length > 0 && (
                     <div style={card}>
-                      <div style={label} onClick={() => setOpen((o) => ({ ...o, notes: !o.notes }))}>{open.notes ? "▾" : "▸"} Notes · 注释</div>
+                      <button className="label" style={label} aria-expanded={open.notes} onClick={() => setOpen((o) => ({ ...o, notes: !o.notes }))}>{open.notes ? "▾" : "▸"} Notes · 注释</button>
                       {open.notes && page.notes.map(([term, sounds, explain], i) => (
                         <div key={i} style={{ marginTop: 8, paddingTop: i ? 8 : 0, borderTop: i ? `1px solid ${t.surface2}` : "none" }}>
                           <span style={{ fontSize: 16, color: t.text, marginRight: 8 }}>{term}</span>
@@ -154,7 +157,7 @@ export default function JourneyTab({ onWord }) {
 
               {!page && chapter.history && (
                 <div className="fade-in" style={{ ...card, borderLeft: `3px solid ${t.accent}` }}>
-                  <div style={{ ...label, cursor: "default", color: t.accent }}>Real history · 历史</div>
+                  <Label style={{ color: t.accent }}>Real history · 历史</Label>
                   <div style={{ fontSize: 18, color: t.text, margin: "6px 0 2px", fontWeight: "bold" }}>{chapter.history.title}</div>
                   <div style={{ marginBottom: 10 }}>
                     <span style={{ fontSize: 22, color: t.text, marginRight: 8 }}>{chapter.history.zh}</span>
@@ -174,7 +177,7 @@ export default function JourneyTab({ onWord }) {
                 <button style={nav} onClick={() => go(-1)} disabled={pos.chapter === 1 && pos.page === 0}>‹</button>
                 <div style={{ flex: 1 }}>
                   <div style={{ height: 3, background: t.surface2, borderRadius: 2 }}>
-                    <div style={{ height: 3, width: pct + "%", background: t.accent, borderRadius: 2, transition: "width .2s" }} />
+                    <div style={{ height: 3, width: pct + "%", background: t.brand, borderRadius: 2, transition: "width .2s" }} />
                   </div>
                   <div style={{ fontSize: 12, color: t.muted, textAlign: "center", marginTop: 4 }}>
                     {pos.page < last ? `${pos.page + 1} / ${last}` : "history"}

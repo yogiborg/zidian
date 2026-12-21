@@ -4,15 +4,16 @@ import { TC, useT, isChinese } from "../shared.js";
 import { useWordBank, removeWord, recordPractice, practiceOrder } from "./wordbank.js";
 import WritePad from "./WritePad.jsx";
 import { Modal } from "./WordActions.jsx";
+import { SpeakButton } from "../components.jsx";
 
 const SOURCE_LABEL = { reader: "Reader", text: "Text", dict: "Dictionary", journey: "Journey", chat: "Chat" };
 
 function ToneWord({ zh, tones = {}, size = 22 }) {
   const t = useT();
   return (
-    <span style={{ fontSize: size, lineHeight: 1.2 }}>
+    <span className="zh" lang="zh-CN" style={{ fontSize: size, lineHeight: 1.2 }}>
       {[...zh].map((c, i) => (
-        <span key={i} style={{ color: isChinese(c) ? (TC(t.dark)[tones[c]] || t.text) : t.fainter }}>{c}</span>
+        <span key={i} style={{ color: isChinese(c) ? (t.tones ? (TC(t.dark)[tones[c]] || t.text) : t.text) : t.fainter }}>{c}</span>
       ))}
     </span>
   );
@@ -26,7 +27,7 @@ export default function WriteTab() {
   const [session, setSession] = useState(null);    // { queue, i, results }
 
   const card = { background: t.surface, border: `1px solid ${t.border}`, borderRadius: 14, padding: "16px 18px" };
-  const btn = { background: t.accent, border: "none", color: t.btnText, borderRadius: 8, padding: "8px 16px", fontSize: 15, cursor: "pointer", fontFamily: "inherit" };
+  const btn = { background: t.btn, border: "none", color: t.btnText, borderRadius: 8, padding: "8px 16px", fontSize: 15, cursor: "pointer", fontFamily: "inherit" };
   const ghost = { background: t.surface2, border: `1px solid ${t.border}`, color: t.text2, borderRadius: 8, padding: "6px 12px", fontSize: 14, cursor: "pointer", fontFamily: "inherit" };
 
   /* ── practice session ── */
@@ -60,7 +61,7 @@ export default function WriteTab() {
           <button style={ghost} onClick={() => setSession(null)}>Stop</button>
         </div>
         <div style={{ textAlign: "center", marginBottom: 12 }}>
-          <div style={{ fontSize: 20, color: t.gold }}>{w.sounds || "—"}</div>
+          <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 10 }}><span style={{ fontSize: 20, color: t.gold }}>{w.sounds || "—"}</span><SpeakButton text={w.zh} size={32} /></div>
           <div style={{ fontSize: 15, color: t.muted }}>{w.meaning}</div>
         </div>
         <WritePad key={w.zh + i} word={w.zh} tones={w.tones} mode="practice"
@@ -106,7 +107,7 @@ export default function WriteTab() {
         {shown.map((w) => (
           <div key={w.zh} style={{ ...card, padding: "12px 14px", display: "flex", flexDirection: "column", gap: 4 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-              <ToneWord zh={w.zh} tones={w.tones} size={26} />
+              <span style={{ display: "flex", alignItems: "center", gap: 10 }}><ToneWord zh={w.zh} tones={w.tones} size={26} /><SpeakButton text={w.zh} size={30} /></span>
               <button onClick={() => removeWord(w.zh)} title="Remove"
                 style={{ background: "transparent", border: "none", color: t.fainter, cursor: "pointer", fontSize: 16 }}>×</button>
             </div>
@@ -125,7 +126,7 @@ export default function WriteTab() {
       {learn && (
         <Modal onClose={() => setLearn(null)}>
           <div style={{ textAlign: "center", marginBottom: 10 }}>
-            {learn.sounds && <div style={{ fontSize: 14, color: t.gold }}>{learn.sounds}</div>}
+            {learn.sounds && <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 8, fontSize: 16, color: t.gold }}>{learn.sounds}<SpeakButton text={learn.zh} size={30} /></div>}
             {learn.meaning && <div style={{ fontSize: 14, color: t.muted }}>{learn.meaning}</div>}
           </div>
           <WritePad word={learn.zh} tones={learn.tones} mode="learn" />

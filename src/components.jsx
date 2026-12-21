@@ -1,7 +1,8 @@
 // Shared UI: clickable word (SegSpan), the breakdown panel (InfoPanel), and small pieces.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import HanziWriter from "hanzi-writer";
 import { TC, TONE_MARK, TONE_NAME, useT, isChinese, canSpeak, speak } from "./shared.js";
-import { WordActions } from "./features/WordActions.jsx";
+import { WordActions, WriteItButton } from "./features/WordActions.jsx";
 
 /* ── Small UI pieces ──────────────────────────────────────────────── */
 export function Dots() {
@@ -108,8 +109,65 @@ export function SegSpan({ seg, charMap, showPinyin, showGloss, isActive, onClick
   );
 }
 
+/* ── Stroke animation ─────────────────────────────────────────────── */
+// Each character draws itself stroke by stroke, on a loop (like a GIF).
+// With reduced motion on, it shows the finished character and a replay button instead.
+function StrokeChar({ ch, size, color }) {
+  const t = useT();
+  const box = useRef(null);
+  const writer = useRef(null);
+  const [failed, setFailed] = useState(false);
+  const still = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  useEffect(() => {
+    if (!box.current) return;
+    box.current.innerHTML = "";
+    setFailed(false);
+    let gone = false;
+    const w = HanziWriter.create(box.current, ch, {
+      width: size, height: size, padding: 6,
+      showCharacter: !!still, showOutline: true,
+      strokeColor: color, outlineColor: t.surface2, radicalColor: null,
+      strokeAnimationSpeed: 1, delayBetweenStrokes: 250, delayBetweenLoops: 1600,
+      onLoadCharDataSuccess: () => { if (!gone && !still) w.loopCharacterAnimation(); },
+      onLoadCharDataError: () => { if (!gone) setFailed(true); },
+    });
+    writer.current = w;
+    return () => { gone = true; try { w.pauseAnimation(); } catch {} };
+  }, [ch, size, color, t.surface2, still]);
+  return (
+    <div style={{ position: "relative", width: size, height: size, borderRadius: 10, background: t.bg, border: `1px solid ${t.border}` }}>
+      <svg aria-hidden="true" width={size} height={size} style={{ position: "absolute", inset: 0 }}>
+        <g stroke={t.border} strokeDasharray="3 4" strokeWidth="1">
+          <line x1="0" y1={size/2} x2={size} y2={size/2}/><line x1={size/2} y1="0" x2={size/2} y2={size}/>
+        </g>
+      </svg>
+      <div ref={box} role="img" aria-label={`How to write ${ch}, stroke by stroke`} style={{ position: "relative" }} />
+      {failed && <div className="zh" style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: size * 0.7, color }}>{ch}</div>}
+      {still && !failed && (
+        <button onClick={() => writer.current?.animateCharacter()} aria-label={`Play strokes for ${ch}`}
+          style={{ position: "absolute", right: 4, bottom: 4, width: 26, height: 26, borderRadius: 13, border: `1px solid ${t.border}`, background: t.surface2, color: t.text2, cursor: "pointer", fontSize: 11 }}>▶</button>
+      )}
+    </div>
+  );
+}
+
+export function StrokeAnimation({ word, charMap = {} }) {
+  const t = useT();
+  const chars = [...(word || "")].filter(isChinese);
+  if (!chars.length) return null;
+  const size = chars.length > 2 ? 76 : 96;
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+      {chars.map((ch, i) => (
+        <StrokeChar key={ch + i} ch={ch} size={size} color={t.tones ? toneColor(t, charMap, ch) : t.text} />
+      ))}
+    </div>
+  );
+}
+
 /* ── Info panel (sidebar on desktop, slide-up sheet on phones) ────── */
-// Order: the word → how to say it → its tones → what it means → save/write → the deeper story.
+// 1. The word: how it sounds, its tones, when it dates from, Save.
+// 2. Parts.  3. Definitions.  4. Strokes, drawn on a loop, with writing practice.
 export function InfoPanel({ ps, charMap, source, onClose }) {
   const t = useT();
   const word = ps?.word || ps?.char || "";
@@ -127,6 +185,10 @@ export function InfoPanel({ ps, charMap, source, onClose }) {
   const sounds = ps.segSounds || d?.sounds_like || ps.segPinyin || basic?.pinyin || "";
   const toneChars = [...word].filter(ch => isChinese(ch) && charMap[ch]);
   const defs = d?.definitions || [];
+  const dates = (d?.dates || []).filter(x => x?.when);
+  const meaning = defs[0]?.definition || basic?.meanings?.slice(0,2).join(", ") || "";
+  const tones = Object.fromEntries(toneChars.map(ch=>[ch,charMap[ch].tone]));
+  const pill = {display:"inline-flex",alignItems:"center",gap:5,padding:"3px 10px",borderRadius:14,background:t.surface2,border:`1px solid ${t.border}`,fontSize:13,color:t.text2};
 
   return (
     <div aria-live="polite">
@@ -135,118 +197,73 @@ export function InfoPanel({ ps, charMap, source, onClose }) {
           style={{position:"absolute",top:10,right:12,width:40,height:40,alignItems:"center",justifyContent:"center",background:t.surface2,border:`1px solid ${t.border}`,borderRadius:20,color:t.text2,fontSize:20,cursor:"pointer"}}>×</button>
       )}
 
-      {/* The word */}
+      {/* 1 · The word */}
       <div className="zh" lang="zh-CN" style={{fontSize:word.length>1?46:64, fontWeight:700, lineHeight:1.05, marginBottom:6, paddingRight:44, textShadow:`0 0 18px ${glow}33`}}>
         {[...word].map((ch,i) => (
           <span key={i} style={{color: isChinese(ch) && t.tones ? toneColor(t, charMap, ch) : t.text}}>{ch}</span>
         ))}
       </div>
-
-      {/* How to say it */}
-      <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:8}}>
-        <span style={{fontSize:18, color:t.gold, fontFamily:"inherit"}}>{sounds}</span>
+      <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:10}}>
+        <span style={{fontSize:18, color:t.gold}}>{sounds}</span>
         <SpeakButton text={word} label={`Play ${word}`} />
       </div>
-
-      {/* Tones, shown with marks and words as well as colour */}
-      {toneChars.length > 0 && (
-        <div className="ui" style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:12}}>
+      {(toneChars.length > 0 || dates.length > 0) && (
+        <div className="ui" style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:6}}>
           {toneChars.map((ch,i) => {
             const tone = charMap[ch].tone || 0;
             return (
-              <span key={i} title={TONE_NAME[tone]} style={{display:"inline-flex",alignItems:"center",gap:5,padding:"3px 9px",borderRadius:14,
-                background:t.surface2,border:`1px solid ${t.border}`,fontSize:13,color:t.text2}}>
+              <span key={"t"+i} title={TONE_NAME[tone]} style={pill}>
                 <span className="zh" lang="zh-CN" style={{color:t.tones ? TC(t.dark)[tone] : t.text, fontSize:15}}>{ch}</span>
                 {tone ? `${["","1st","2nd","3rd","4th"][tone]} tone` : "neutral"}
               </span>
             );
           })}
-        </div>
-      )}
-
-      {/* What it means — first, before the history */}
-      {defs.length>0 && (
-        <div style={{marginBottom:10}}>
-          {defs.slice(0,3).map((m,i)=>(
-            <div key={i} style={{display:"flex",gap:8,alignItems:"baseline",marginBottom:6}}>
-              {m.part_of_speech && <span className="ui" style={{flexShrink:0,background:t.goldBg,borderRadius:6,color:t.gold,fontSize:12,padding:"2px 7px"}}>{m.part_of_speech}</span>}
-              <span style={{fontSize:i===0?17:15,color:i===0?t.text:t.text2,lineHeight:1.5}}>{m.definition}</span>
-            </div>
+          {dates.map((x,i) => (
+            <span key={"d"+i} title={x.what} aria-label={`${x.when}: ${x.what || ""}`}
+              style={{...pill, background:t.goldBg, borderColor:"transparent", color:t.gold}}>{x.when}</span>
           ))}
         </div>
       )}
-      {!d && basic?.meanings?.length>0 && (
-        <div style={{fontSize:16,color:t.text2,marginBottom:10}}>{basic.meanings.slice(0,3).join(", ")}</div>
-      )}
-
-      <WordActions zh={word} source={source}
-        sounds={sounds}
-        meaning={defs[0]?.definition || basic?.meanings?.slice(0,2).join(", ") || ""}
-        tones={Object.fromEntries(toneChars.map(ch=>[ch,charMap[ch].tone]))}/>
+      <WordActions zh={word} source={source} sounds={sounds} meaning={meaning} tones={tones} write={false}/>
 
       {ps.status==="loading-detail" && !d && (
         <div style={{color:t.muted,fontSize:14,paddingTop:6,display:"flex",gap:10,alignItems:"center"}}><Dots/> Looking it up…</div>
       )}
 
-      {d && <>
-        {defs.length>3 && (
-          <Sec label="More meanings">
-            {defs.slice(3).map((m,i)=>(
-              <div key={i} style={{fontSize:15,color:t.text2,lineHeight:1.6,marginBottom:6}}>
-                {m.part_of_speech && <span className="ui" style={{color:t.gold,fontSize:12,marginRight:6}}>{m.part_of_speech}</span>}{m.definition}
-              </div>
-            ))}
-          </Sec>
-        )}
-        {d.pronunciation_note && (
-          <Sec label="Saying it">
-            <div style={{fontSize:15, color:t.text2, lineHeight:1.65}}>{d.pronunciation_note}</div>
-          </Sec>
-        )}
-        {d.example && (
-          <Sec label="Example">
-            <div style={{display:"flex",gap:10,alignItems:"flex-start"}}>
-              <div style={{flex:1}}>
-                <div className="zh" lang="zh-CN" style={{fontSize:18,marginBottom:3,color:t.text}}>{d.example.zh}</div>
-                <div style={{fontSize:14,color:t.gold,marginBottom:3}}>{d.example.sounds_like||d.example.pinyin}</div>
-                <div style={{fontSize:15,color:t.text2}}>{d.example.en}</div>
-              </div>
-              <SpeakButton text={d.example.zh} size={30} label="Play example sentence" />
+      {/* 2 · Parts */}
+      {d?.components?.length>0 && (
+        <Sec label="Parts">
+          {d.components.map((c,i)=>(
+            <div key={i} style={{display:"flex",alignItems:"center",gap:12,background:t.bg,borderRadius:10,padding:"8px 12px",marginBottom:6}}>
+              <span className="zh" lang="zh-CN" style={{fontSize:22,minWidth:26,color:t.text}}>{c.part}</span>
+              <span style={{fontSize:14,color:t.gold,minWidth:48}}>{c.sounds_like||c.pinyin}</span>
+              <span style={{fontSize:14,color:t.text2}}>{c.meaning}</span>
             </div>
-          </Sec>
-        )}
-        {(d.etymology || d.era) && (
-          <Sec label="Origin">
-            {d.etymology && <div style={{fontSize:15,color:t.text2,lineHeight:1.7}}>{d.etymology}</div>}
-            {d.era && <div style={{fontSize:14,color:t.muted,lineHeight:1.6,marginTop:6}}>{d.era}</div>}
-          </Sec>
-        )}
-        {d.components?.length>0 && (
-          <Sec label="Parts">
-            {d.components.map((c,i)=>(
-              <div key={i} style={{display:"flex",alignItems:"center",gap:12,background:t.bg,borderRadius:10,padding:"7px 11px",marginBottom:5}}>
-                <span className="zh" lang="zh-CN" style={{fontSize:20,minWidth:24,color:t.text}}>{c.part}</span>
-                <span style={{fontSize:14,color:t.gold,minWidth:46}}>{c.sounds_like||c.pinyin}</span>
-                <span style={{fontSize:14,color:t.text2}}>{c.meaning}</span>
-              </div>
-            ))}
-          </Sec>
-        )}
-        {d.compounds?.length>0 && (
-          <Sec label="Words that use it">
-            {d.compounds.slice(0,4).map((c,i)=>(
-              <div key={i} style={{display:"flex",gap:10,alignItems:"baseline",padding:"6px 0",borderBottom:`1px solid ${t.border2}`}}>
-                <span className="zh" lang="zh-CN" style={{fontSize:17,minWidth:44,color:t.text}}>{c.word}</span>
-                <span style={{fontSize:14,color:t.gold,minWidth:56}}>{c.sounds_like||c.pinyin}</span>
-                <span style={{fontSize:14,color:t.text2}}>{c.meaning}</span>
-              </div>
-            ))}
-          </Sec>
-        )}
-        {d.stroke_count && (
-          <div className="ui" style={{marginTop:12,fontSize:13,color:t.muted}}>{d.stroke_count} strokes</div>
-        )}
-      </>}
+          ))}
+        </Sec>
+      )}
+
+      {/* 3 · Definitions */}
+      {(defs.length>0 || (!d && basic?.meanings?.length>0)) && (
+        <Sec label="Definitions">
+          {defs.length>0 ? defs.map((m,i)=>(
+            <div key={i} style={{display:"flex",gap:8,alignItems:"baseline",marginBottom:8}}>
+              {m.part_of_speech && <span className="ui" style={{flexShrink:0,background:t.goldBg,borderRadius:6,color:t.gold,fontSize:12,padding:"2px 7px"}}>{m.part_of_speech}</span>}
+              <span style={{fontSize:i===0?17:15,color:i===0?t.text:t.text2,lineHeight:1.5}}>{m.definition}</span>
+            </div>
+          )) : <div style={{fontSize:16,color:t.text2}}>{basic.meanings.slice(0,3).join(", ")}</div>}
+        </Sec>
+      )}
+
+      {/* 4 · Strokes */}
+      {[...word].some(isChinese) && (
+        <Sec label={d?.stroke_count ? `Strokes · ${d.stroke_count}` : "Strokes"}>
+          <StrokeAnimation word={word} charMap={charMap} />
+          <div style={{marginTop:10}}>
+            <WriteItButton zh={word} sounds={sounds} meaning={meaning} tones={tones} label="✍ Practise writing" />
+          </div>
+        </Sec>
+      )}
     </div>
   );
 }

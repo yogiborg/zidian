@@ -5,30 +5,39 @@ import { useWordBank, saveWord, removeWord } from "./wordbank.js";
 import WritePad from "./WritePad.jsx";
 import { SpeakButton } from "../components.jsx";
 
-export function WordActions({ zh, sounds, meaning, tones, source }) {
+const actionBtn = (t, active) => ({
+  background: active ? t.goldBg : t.surface2,
+  border: `1px solid ${active ? t.gold : t.border}`,
+  color: active ? t.gold : t.text2,
+  borderRadius: 10, padding: "8px 14px", fontSize: 14, cursor: "pointer", minHeight: 40,
+});
+
+// Save (and, unless write={false}, Write it) buttons.
+export function WordActions({ zh, sounds, meaning, tones, source, write = true }) {
   const t = useT();
   const words = useWordBank();
-  const [writing, setWriting] = useState(false);
   if (!zh || ![...zh].some(isChinese)) return null;
   const saved = words.some((w) => w.zh === zh);
+  return (
+    <div style={{ display: "flex", gap: 8, margin: "6px 0 10px" }}>
+      <button style={actionBtn(t, saved)} aria-pressed={saved}
+        onClick={() => saved ? removeWord(zh) : saveWord({ zh, sounds, meaning, tones, source })}
+        title={saved ? "Remove from word bank" : "Save to word bank"}>
+        {saved ? "★ Saved" : "☆ Save"}
+      </button>
+      {write && <WriteItButton zh={zh} sounds={sounds} meaning={meaning} tones={tones} />}
+    </div>
+  );
+}
 
-  const btn = (active) => ({
-    background: active ? t.goldBg : t.surface2,
-    border: `1px solid ${active ? t.gold : t.border}`,
-    color: active ? t.gold : t.text2,
-    borderRadius: 10, padding: "8px 14px", fontSize: 14, cursor: "pointer", minHeight: 40,
-  });
-
+// Opens the stroke-by-stroke writing practice for a word.
+export function WriteItButton({ zh, sounds, meaning, tones, label = "✍ Write it" }) {
+  const t = useT();
+  const [writing, setWriting] = useState(false);
+  if (!zh || ![...zh].some(isChinese)) return null;
   return (
     <>
-      <div style={{ display: "flex", gap: 8, margin: "6px 0 10px" }}>
-        <button style={btn(saved)}
-          onClick={() => saved ? removeWord(zh) : saveWord({ zh, sounds, meaning, tones, source })}
-          title={saved ? "Remove from word bank" : "Save to word bank"}>
-          {saved ? "★ Saved" : "☆ Save"}
-        </button>
-        <button style={btn(false)} onClick={() => setWriting(true)}>✍ Write it</button>
-      </div>
+      <button style={actionBtn(t, false)} onClick={() => setWriting(true)}>{label}</button>
       {writing && (
         <Modal onClose={() => setWriting(false)}>
           <div style={{ textAlign: "center", marginBottom: 10 }}>

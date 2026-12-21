@@ -4,7 +4,12 @@ Personal Chinese-learning site. React 18 + Vite, hosted on Cloudflare Pages
 (`zidian-hbx.pages.dev`), deployed automatically on push to `main`. Plans: `ROADMAP.md`.
 
 ## Rules from the owner
-- Keep Reader, Text, Dictionary and the styling exactly as they are.
+- Keep Reader, Text, Dictionary working as they do. The look was modernized in Dec 2026
+  (branch `feature/redesign`); new UI should follow that design: colours from `src/shared.js`
+  (all text colours meet 4.5:1 contrast), no text under 12px, no monospace/italic/all-caps
+  for content, Chinese text uses the `zh` class (device Chinese font).
+- Phones: tabs are a bottom bar; the word breakdown (`.info-pane`) is a sheet that slides up
+  above it. Give new panes `className={`info-pane${idle ? " idle" : ""}`}` and an `onClose`.
 - Always use the English-style pronunciation spelling (`sounds_like`, e.g. "nee how"),
   the one labeled Pinyin in the UI. Never switch to standard pinyin. New features use it too.
 - Reuse the clickable-word display (`SegSpan`) and breakdown panel (`InfoPanel`) for any new

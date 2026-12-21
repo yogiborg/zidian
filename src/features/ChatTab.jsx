@@ -3,7 +3,7 @@
 // so a friends' shared-room transport can be added later without changing this screen.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT, isChinese } from "../shared.js";
-import { SegSpan, InfoPanel, Dots } from "../components.jsx";
+import { SegSpan, InfoPanel, Dots, attachPunct } from "../components.jsx";
 import { WukongTransport, GREETING, WUKONG, newId, suggestChinese } from "./chat/transport.js";
 
 const KEY = "zidian.chat.v1";
@@ -83,18 +83,18 @@ export default function ChatTab({ onWord }) {
   };
 
   const card = { background: t.surface, border: `1px solid ${t.border}`, borderRadius: 8 };
-  const toggle = (on) => ({ background: on ? t.accentBg : "transparent", border: `1px solid ${on ? t.accentBorder : t.border}`, color: on ? t.accent : t.muted, borderRadius: 14, padding: "3px 10px", fontSize: 11, cursor: "pointer", fontFamily: "inherit" });
-  const btn = { background: t.accent, border: "none", color: t.btnText, borderRadius: 4, padding: "9px 16px", fontSize: 13, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 };
-  const ghost = { background: t.surface2, border: `1px solid ${t.border}`, color: t.text2, borderRadius: 4, padding: "8px 12px", fontSize: 12, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 };
-  const field = { flex: 1, minWidth: 0, background: t.inputBg, border: `1px solid ${t.border}`, borderRadius: 4, color: t.text, padding: "9px 12px", fontSize: 15, fontFamily: "inherit", resize: "none" };
+  const toggle = (on) => ({ background: on ? t.accentBg : "transparent", border: `1px solid ${on ? t.accentBorder : t.border}`, color: on ? t.accent : t.muted, borderRadius: 14, padding: "3px 10px", fontSize: 13, cursor: "pointer", fontFamily: "inherit" });
+  const btn = { background: t.accent, border: "none", color: t.btnText, borderRadius: 8, padding: "9px 16px", fontSize: 15, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 };
+  const ghost = { background: t.surface2, border: `1px solid ${t.border}`, color: t.text2, borderRadius: 8, padding: "8px 12px", fontSize: 14, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 };
+  const field = { flex: 1, minWidth: 0, background: t.inputBg, border: `1px solid ${t.border}`, borderRadius: 8, color: t.text, padding: "9px 12px", fontSize: 15, fontFamily: "inherit", resize: "none" };
 
   return (
     <div className="fade-in">
       <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12, flexWrap: "wrap" }}>
         <span style={{ fontSize: 22 }}>🐒</span>
         <div>
-          <div style={{ fontSize: 15, color: t.text, fontWeight: "bold" }}>孙悟空 <span style={{ fontSize: 11, color: t.gold, fontFamily: "monospace", fontWeight: "normal" }}>swun-woo-kong</span></div>
-          <div style={{ fontSize: 11, color: t.muted }}>The Monkey King · speaks simple Chinese</div>
+          <div style={{ fontSize: 15, color: t.text, fontWeight: "bold" }}>孙悟空 <span style={{ fontSize: 13, color: t.gold, fontWeight: "normal" }}>swun-woo-kong</span></div>
+          <div style={{ fontSize: 13, color: t.muted }}>The Monkey King · speaks simple Chinese</div>
         </div>
         <span style={{ flex: 1 }} />
         <button style={toggle(showPinyin)} onClick={() => setShowPinyin((v) => !v)}>Pinyin</button>
@@ -111,21 +111,19 @@ export default function ChatTab({ onWord }) {
               return (
                 <div key={m.id} className="fade-in" style={{ display: "flex", justifyContent: mine ? "flex-end" : "flex-start", marginBottom: 10 }}>
                   <div style={{ maxWidth: "88%", background: mine ? t.accentBg : t.surface2, border: `1px solid ${mine ? t.accentBorder : t.border}`, borderRadius: 10, padding: "6px 10px", opacity: m.pending ? 0.6 : 1 }}>
-                    <div style={{ lineHeight: showGloss ? 3.6 : showPinyin ? 3 : 2.1, wordBreak: "break-word" }}>
-                      {(m.seg || []).map((s, i) => (
-                        isChinese([...s[0]].find(isChinese) || "")
-                          ? <SegSpan key={i} seg={toSeg(s)} charMap={charMap} showPinyin={showPinyin} showGloss={showGloss}
-                              isActive={panel.word === s[0]} onClick={() => onWord(toSeg(s), cache, setPanel)} />
-                          : <span key={i} style={{ color: t.text2 }}>{s[0]}</span>
+                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", rowGap: 4, wordBreak: "break-word" }}>
+                      {attachPunct((m.seg || []).map(toSeg)).map((s, i) => (
+                        <SegSpan key={i} seg={s} charMap={charMap} showPinyin={showPinyin} showGloss={showGloss}
+                          isActive={panel.word === s.zh} onClick={() => onWord(s, cache, setPanel)} />
                       ))}
                     </div>
                     {m.en && (
                       <div style={{ textAlign: mine ? "right" : "left" }}>
                         <button onClick={() => setShowEn((v) => ({ ...v, [m.id]: !v[m.id] }))}
-                          style={{ background: "transparent", border: "none", color: t.fainter, fontSize: 10, cursor: "pointer", fontFamily: "monospace", padding: 0 }}>
+                          style={{ background: "transparent", border: "none", color: t.muted, fontSize: 13, cursor: "pointer", padding: "4px 0" }}>
                           {showEn[m.id] ? "▾ EN" : "▸ EN"}
                         </button>
-                        {showEn[m.id] && <div style={{ fontSize: 12, color: t.muted, fontStyle: "italic", marginTop: 2 }}>{m.en}</div>}
+                        {showEn[m.id] && <div style={{ fontSize: 14, color: t.muted, marginTop: 2 }}>{m.en}</div>}
                       </div>
                     )}
                   </div>
@@ -136,7 +134,7 @@ export default function ChatTab({ onWord }) {
             <div ref={bottom} />
           </div>
 
-          {error && <div style={{ color: t.accent, fontSize: 12, margin: "8px 2px" }}>{error}</div>}
+          {error && <div style={{ color: t.accent, fontSize: 14, margin: "8px 2px" }}>{error}</div>}
 
           {/* Chinese input */}
           <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
@@ -148,7 +146,7 @@ export default function ChatTab({ onWord }) {
 
           {/* Helper: English / mixed → suggested Chinese */}
           <div style={{ ...card, padding: "12px 14px", marginTop: 10 }}>
-            <div style={{ fontSize: 9, letterSpacing: "0.2em", color: t.gold, textTransform: "uppercase", fontFamily: "monospace", marginBottom: 8 }}>Helper · say it in English or mix</div>
+            <div style={{ fontSize: 12, color: t.gold, fontWeight:600, marginBottom: 8 }}>Helper · say it in English or mix</div>
             <div style={{ display: "flex", gap: 8 }}>
               <input value={helper} onChange={(e) => setHelper(e.target.value)} style={{ ...field, fontSize: 14 }}
                 placeholder="e.g. I want to eat a 桃子 too"
@@ -156,10 +154,10 @@ export default function ChatTab({ onWord }) {
               <button style={ghost} onClick={suggest} disabled={!helper.trim() || suggesting}>{suggesting ? <Dots /> : "→ 中文"}</button>
             </div>
             {suggestion && (
-              <div className="fade-in" style={{ marginTop: 10, padding: "10px 12px", background: t.bg, borderRadius: 6 }}>
-                <div style={{ fontSize: 18, color: t.text, letterSpacing: "0.04em" }}>{suggestion.zh}</div>
-                <div style={{ fontSize: 12, color: t.gold, fontFamily: "monospace", margin: "3px 0" }}>{suggestion.sounds}</div>
-                <div style={{ fontSize: 12, color: t.muted, fontStyle: "italic" }}>{suggestion.en}</div>
+              <div className="fade-in" style={{ marginTop: 10, padding: "10px 12px", background: t.bg, borderRadius: 10 }}>
+                <div style={{ fontSize: 18, color: t.text }}>{suggestion.zh}</div>
+                <div style={{ fontSize: 14, color: t.gold, margin: "3px 0" }}>{suggestion.sounds}</div>
+                <div style={{ fontSize: 14, color: t.muted }}>{suggestion.en}</div>
                 <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
                   <button style={ghost} onClick={() => { setInput(suggestion.zh); setHelper(""); setSuggestion(null); inputRef.current?.focus(); }}>✎ Use (edit before sending)</button>
                   <button style={{ ...ghost, background: "transparent" }} onClick={() => setSuggestion(null)}>✕</button>
@@ -169,8 +167,8 @@ export default function ChatTab({ onWord }) {
           </div>
         </div>
 
-        <div className="info-pane">
-          <InfoPanel ps={panel} charMap={charMap} source="chat" />
+        <div className={`info-pane${panel.status === "idle" ? " idle" : ""}`}>
+          <InfoPanel ps={panel} charMap={charMap} source="chat" onClose={() => setPanel({ status: "idle", char: null, word: null, segPinyin: null, detail: null })} />
         </div>
       </div>
     </div>

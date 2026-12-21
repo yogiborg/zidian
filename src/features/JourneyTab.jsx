@@ -3,7 +3,7 @@
 // Tapping a word shows its spelling instantly; the full breakdown loads like everywhere else.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT, isChinese } from "../shared.js";
-import { SegSpan, InfoPanel, Dots } from "../components.jsx";
+import { SegSpan, InfoPanel, Dots, attachPunct } from "../components.jsx";
 import index from "../data/journey/index.json";
 
 const KEY = "zidian.journey.v1";
@@ -62,17 +62,17 @@ export default function JourneyTab({ onWord }) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const card = { background: t.surface, border: `1px solid ${t.border}`, borderRadius: 8, padding: "18px 20px", marginBottom: 12 };
-  const nav = { background: t.surface2, border: `1px solid ${t.border}`, color: t.text2, borderRadius: 4, padding: "8px 16px", fontSize: 16, cursor: "pointer", fontFamily: "inherit" };
-  const toggle = (on) => ({ background: on ? t.accentBg : "transparent", border: `1px solid ${on ? t.accentBorder : t.border}`, color: on ? t.accent : t.muted, borderRadius: 14, padding: "3px 10px", fontSize: 11, cursor: "pointer", fontFamily: "inherit" });
-  const label = { fontSize: 9, letterSpacing: "0.2em", color: t.gold, textTransform: "uppercase", fontFamily: "monospace", cursor: "pointer", userSelect: "none" };
+  const card = { background: t.surface, border: `1px solid ${t.border}`, borderRadius: 14, padding: "18px 20px", marginBottom: 12 };
+  const nav = { background: t.surface2, border: `1px solid ${t.border}`, color: t.text2, borderRadius: 8, padding: "8px 16px", fontSize: 16, cursor: "pointer", fontFamily: "inherit" };
+  const toggle = (on) => ({ background: on ? t.accentBg : "transparent", border: `1px solid ${on ? t.accentBorder : t.border}`, color: on ? t.accent : t.muted, borderRadius: 14, padding: "3px 10px", fontSize: 13, cursor: "pointer", fontFamily: "inherit" });
+  const label = { fontSize: 12, color: t.gold, fontWeight:600, cursor: "pointer", userSelect: "none" };
 
   const words = (segs, big) => (
-    <div style={{ lineHeight: showGloss ? 3.8 : showPinyin ? 3.1 : 2.2, letterSpacing: "0.05em", wordBreak: "break-word", fontSize: big ? undefined : 15 }}>
-      {segs.map((s, i) => s[0] === "\n" ? <br key={i} /> : (
-        <SegSpan key={i} seg={toSeg(s)} charMap={charMap} showPinyin={showPinyin} showGloss={showGloss}
-          isActive={panel.word === s[0]}
-          onClick={() => onWord(toSeg(s), cache, setPanel)} />
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", rowGap: big ? 8 : 4, wordBreak: "break-word", zoom: big ? 1 : 0.88 }}>
+      {attachPunct(segs.map(toSeg)).map((s, i) => s.zh === "\n" ? <span key={i} style={{ flexBasis: "100%", height: 0 }} /> : (
+        <SegSpan key={i} seg={s} charMap={charMap} showPinyin={showPinyin} showGloss={showGloss}
+          isActive={panel.word === s.zh}
+          onClick={() => onWord(s, cache, setPanel)} />
       ))}
     </div>
   );
@@ -86,7 +86,7 @@ export default function JourneyTab({ onWord }) {
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
         {index.map((c) => (
           <button key={c.n} onClick={() => setPos({ chapter: c.n, page: c.n === pos.chapter ? pos.page : 0 })}
-            style={{ ...toggle(c.n === pos.chapter), fontSize: 13, padding: "5px 12px" }}>第{CN_NUM[c.n] || c.n}回</button>
+            style={{ ...toggle(c.n === pos.chapter), fontSize: 15, padding: "5px 12px" }}>第{CN_NUM[c.n] || c.n}回</button>
         ))}
         <span style={{ flex: 1 }} />
         <button style={toggle(showPinyin)} onClick={() => setShowPinyin((v) => !v)}>Pinyin</button>
@@ -106,9 +106,9 @@ export default function JourneyTab({ onWord }) {
           {chapter && (
             <>
               <div style={{ marginBottom: 10 }}>
-                <div style={{ fontSize: 11, color: t.gold, fontFamily: "monospace", letterSpacing: "0.1em" }}>西游记 · 第{CN_NUM[chapter.n]}回</div>
+                <div style={{ fontSize: 13, color: t.gold }}>西游记 · 第{CN_NUM[chapter.n]}回</div>
                 <div style={{ fontSize: 18, color: t.text, fontWeight: "bold", margin: "2px 0" }}>{chapter.title}</div>
-                <div style={{ fontSize: 12, color: t.muted, fontStyle: "italic" }}>{chapter.title_en}</div>
+                <div style={{ fontSize: 14, color: t.muted }}>{chapter.title_en}</div>
               </div>
 
               {page && (
@@ -128,10 +128,10 @@ export default function JourneyTab({ onWord }) {
                   <div style={card}>
                     <div style={label} onClick={() => setOpen((o) => ({ ...o, english: !o.english }))}>{open.english ? "▾" : "▸"} English</div>
                     {open.english && (
-                      <div style={{ marginTop: 8, fontSize: 13, lineHeight: 1.7 }}>
+                      <div style={{ marginTop: 8, fontSize: 15, lineHeight: 1.7 }}>
                         <div style={{ color: t.text2 }}>{page.nat}</div>
                         {page.lit && page.lit !== page.nat && (
-                          <div style={{ color: t.muted, fontSize: 12, marginTop: 6 }}><span style={{ color: t.faint, fontFamily: "monospace", fontSize: 10 }}>LITERAL </span>{page.lit}</div>
+                          <div style={{ color: t.muted, fontSize: 14, marginTop: 6 }}><span style={{ color: t.faint, fontSize: 12 }}>LITERAL </span>{page.lit}</div>
                         )}
                       </div>
                     )}
@@ -143,8 +143,8 @@ export default function JourneyTab({ onWord }) {
                       {open.notes && page.notes.map(([term, sounds, explain], i) => (
                         <div key={i} style={{ marginTop: 8, paddingTop: i ? 8 : 0, borderTop: i ? `1px solid ${t.surface2}` : "none" }}>
                           <span style={{ fontSize: 16, color: t.text, marginRight: 8 }}>{term}</span>
-                          <span style={{ fontSize: 11, color: t.gold, fontFamily: "monospace" }}>{sounds}</span>
-                          <div style={{ fontSize: 12, color: t.text3, lineHeight: 1.7, marginTop: 2 }}>{explain}</div>
+                          <span style={{ fontSize: 13, color: t.gold }}>{sounds}</span>
+                          <div style={{ fontSize: 14, color: t.text3, lineHeight: 1.7, marginTop: 2 }}>{explain}</div>
                         </div>
                       ))}
                     </div>
@@ -158,12 +158,12 @@ export default function JourneyTab({ onWord }) {
                   <div style={{ fontSize: 18, color: t.text, margin: "6px 0 2px", fontWeight: "bold" }}>{chapter.history.title}</div>
                   <div style={{ marginBottom: 10 }}>
                     <span style={{ fontSize: 22, color: t.text, marginRight: 8 }}>{chapter.history.zh}</span>
-                    <span style={{ fontSize: 12, color: t.gold, fontFamily: "monospace" }}>{chapter.history.sounds}</span>
+                    <span style={{ fontSize: 14, color: t.gold }}>{chapter.history.sounds}</span>
                   </div>
                   {chapter.history.body.map((para, i) => (
-                    <p key={i} style={{ fontSize: 13, color: t.text2, lineHeight: 1.8, marginBottom: 10 }}>{para}</p>
+                    <p key={i} style={{ fontSize: 15, color: t.text2, lineHeight: 1.8, marginBottom: 10 }}>{para}</p>
                   ))}
-                  <div style={{ fontSize: 12, color: t.muted, fontStyle: "italic" }}>
+                  <div style={{ fontSize: 14, color: t.muted }}>
                     {chapter.n < index.length ? "→ Next: chapter " + (chapter.n + 1) : "More chapters coming."}
                   </div>
                 </div>
@@ -176,7 +176,7 @@ export default function JourneyTab({ onWord }) {
                   <div style={{ height: 3, background: t.surface2, borderRadius: 2 }}>
                     <div style={{ height: 3, width: pct + "%", background: t.accent, borderRadius: 2, transition: "width .2s" }} />
                   </div>
-                  <div style={{ fontSize: 10, color: t.muted, fontFamily: "monospace", textAlign: "center", marginTop: 4 }}>
+                  <div style={{ fontSize: 12, color: t.muted, textAlign: "center", marginTop: 4 }}>
                     {pos.page < last ? `${pos.page + 1} / ${last}` : "history"}
                   </div>
                 </div>
@@ -186,8 +186,8 @@ export default function JourneyTab({ onWord }) {
           )}
         </div>
 
-        <div className="info-pane">
-          <InfoPanel ps={panel} charMap={charMap} source="journey" />
+        <div className={`info-pane${panel.status === "idle" ? " idle" : ""}`}>
+          <InfoPanel ps={panel} charMap={charMap} source="journey" onClose={() => setPanel({ status: "idle", char: null, word: null, segPinyin: null, detail: null })} />
         </div>
       </div>
     </div>

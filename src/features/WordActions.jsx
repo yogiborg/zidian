@@ -15,7 +15,7 @@ export function WordActions({ zh, sounds, meaning, tones, source }) {
     background: active ? t.goldBg : t.surface2,
     border: `1px solid ${active ? t.gold : t.border}`,
     color: active ? t.gold : t.text2,
-    borderRadius: 4, padding: "5px 11px", fontSize: 12, cursor: "pointer", fontFamily: "inherit",
+    borderRadius: 8, padding: "5px 11px", fontSize: 14, cursor: "pointer", fontFamily: "inherit",
   });
 
   return (
@@ -31,8 +31,8 @@ export function WordActions({ zh, sounds, meaning, tones, source }) {
       {writing && (
         <Modal onClose={() => setWriting(false)}>
           <div style={{ textAlign: "center", marginBottom: 10 }}>
-            {sounds && <div style={{ fontSize: 14, color: t.gold, fontFamily: "monospace" }}>{sounds}</div>}
-            {meaning && <div style={{ fontSize: 12, color: t.muted }}>{meaning}</div>}
+            {sounds && <div style={{ fontSize: 14, color: t.gold }}>{sounds}</div>}
+            {meaning && <div style={{ fontSize: 14, color: t.muted }}>{meaning}</div>}
           </div>
           <WritePad word={zh} tones={tones} mode="learn" />
         </Modal>
@@ -52,7 +52,7 @@ export function Modal({ onClose, children }) {
     <div onClick={onClose}
       style={{ position: "fixed", inset: 0, background: "#000a", zIndex: 9000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
       <div onClick={(e) => e.stopPropagation()} className="fade-in"
-        style={{ position: "relative", background: t.surface, border: `1px solid ${t.border}`, borderRadius: 8, padding: "20px 22px", maxWidth: "100%", maxHeight: "92vh", overflowY: "auto" }}>
+        style={{ position: "relative", background: t.surface, border: `1px solid ${t.border}`, borderRadius: 14, padding: "20px 22px", maxWidth: "100%", maxHeight: "92vh", overflowY: "auto" }}>
         <button onClick={onClose} aria-label="Close"
           style={{ position: "absolute", top: 6, right: 8, background: "transparent", border: "none", color: t.muted, fontSize: 20, cursor: "pointer" }}>×</button>
         {children}

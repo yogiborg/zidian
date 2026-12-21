@@ -1,8 +1,8 @@
 import { useState, useRef, useCallback } from "react";
-import { TC, DARK, LIGHT, Th, useT, isChinese, isChineseText } from "./shared.js";
+import { TC, DARK, LIGHT, Th, useT, isChinese, isChineseText, FONT_UI, FONT_ZH } from "./shared.js";
 import { WordActions } from "./features/WordActions.jsx";
 import { callAPI, callAPIText, fetchWordDetail } from "./api.js";
-import { Dots, Sec, SegSpan, InfoPanel } from "./components.jsx";
+import { Dots, Sec, SegSpan, InfoPanel, attachPunct } from "./components.jsx";
 import WriteTab from "./features/WriteTab.jsx";
 import JourneyTab from "./features/JourneyTab.jsx";
 import ChatTab from "./features/ChatTab.jsx";
@@ -10,36 +10,66 @@ import ChatTab from "./features/ChatTab.jsx";
 /* ── Global CSS ───────────────────────────────────────────────────── */
 const globalCSS = (t) => `
   *{box-sizing:border-box;margin:0;padding:0;}
-  body{background:${t.bg};}
-  input::placeholder{color:${t.fainter};}
-  input:focus{border-color:${t.accent} !important;outline:none;}
-  textarea:focus{border-color:${t.accent} !important;outline:none;}
-  button:disabled{opacity:0.4;cursor:not-allowed;}
-  ::-webkit-scrollbar{width:5px;}
-  ::-webkit-scrollbar-track{background:${t.bg};}
-  ::-webkit-scrollbar-thumb{background:${t.scrollThumb};border-radius:3px;}
+  html{-webkit-text-size-adjust:100%;}
+  body{background:${t.bg};color:${t.text};font-family:${FONT_UI};font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;}
+  .zh{font-family:${FONT_ZH};}
+  input,textarea,button,select{font:inherit;}
+  input::placeholder,textarea::placeholder{color:${t.faint};}
+  input:focus,textarea:focus{border-color:${t.accent} !important;outline:none;box-shadow:0 0 0 3px ${t.accentBg};}
+  :focus-visible{outline:2px solid ${t.accent};outline-offset:2px;border-radius:6px;}
+  button{transition:background .15s,border-color .15s,color .15s,transform .05s;}
+  button:active:not(:disabled){transform:scale(.97);}
+  button:disabled{opacity:0.45;cursor:not-allowed;}
+  ::-webkit-scrollbar{width:8px;height:8px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:${t.scrollThumb};border-radius:8px;}
   @keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
   @keyframes spin{to{transform:rotate(360deg)}}
-  @keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
   @keyframes toastIn{from{opacity:0;transform:translateX(-50%) translateY(8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
-  .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:${t.accent};animation:pulse 1.2s ease-in-out infinite;}
+  @keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
+  .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:${t.accent};animation:pulse 1.2s ease-in-out infinite;}
   .dot:nth-child(2){animation-delay:.2s}.dot:nth-child(3){animation-delay:.4s}
   .fade-in{animation:fadeIn .2s ease both;}
-  .reader-layout{display:flex;gap:20px;align-items:flex-start;}
-  .info-pane{flex:0 0 280px;position:sticky;top:20px;background:${t.surface};border:1px solid ${t.border};border-radius:8px;padding:16px;max-height:88vh;overflow-y:auto;}
+
+  /* Header + tabs */
+  .hdr{position:sticky;top:0;z-index:50;background:${t.surface}ee;backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid ${t.border};}
+  .hdr-in{max-width:1140px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px;}
+  .tabbar{display:flex;gap:2px;background:${t.surface2};border:1px solid ${t.border};border-radius:12px;padding:3px;}
+  .modebtn{display:flex;align-items:center;gap:6px;background:transparent;border:none;color:${t.muted};padding:7px 12px;border-radius:9px;cursor:pointer;font-size:14px;font-weight:500;white-space:nowrap;}
+  .modebtn:hover{color:${t.text};background:${t.surface};}
+  .modebtn[aria-current="page"]{background:${t.surface};color:${t.text};box-shadow:0 1px 2px #0003;}
+  .modebtn .tabzh{font-family:${FONT_ZH};font-size:16px;}
+  .modebtn[aria-current="page"] .tabzh{color:${t.accent};}
+
+  /* Reading layout */
+  .reader-layout{display:flex;gap:24px;align-items:flex-start;}
+  .info-pane{flex:0 0 320px;position:sticky;top:76px;background:${t.surface};border:1px solid ${t.border};border-radius:14px;padding:18px;max-height:calc(100vh - 96px);overflow-y:auto;}
+  .sheet-close{display:none;}
   .article-pane{flex:1 1 55%;min-width:0;}
   .paste-cols{display:flex;gap:24px;align-items:flex-start;}
   .paste-en{flex:0 0 38%;min-width:0;}
   .paste-zh{flex:1 1 55%;min-width:0;}
-  @media(max-width:700px){
+
+  @media(max-width:760px){
+    .hdr{backdrop-filter:none;-webkit-backdrop-filter:none;background:${t.surface};}
+    .hdr-in{padding:10px 14px;}
+    .hdr .tagline{display:none;}
+    /* Tabs become an app-style bar at the bottom of the screen */
+    .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:60;border-radius:0;border:none;border-top:1px solid ${t.border};background:${t.surface}f5;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:4px 4px calc(4px + env(safe-area-inset-bottom));justify-content:space-around;}
+    .modebtn{flex:1;flex-direction:column;gap:1px;padding:6px 2px;font-size:11px;border-radius:8px;min-height:50px;justify-content:center;}
+    .modebtn[aria-current="page"]{box-shadow:none;background:${t.accentBg};}
+    .modebtn .tabzh{font-size:19px;line-height:1.1;}
+    .mpad{padding:14px 12px calc(84px + env(safe-area-inset-bottom))!important;}
     .reader-layout,.paste-cols{flex-direction:column;}
-    .info-pane{flex:none!important;width:100%!important;position:static!important;max-height:none!important;}
     .article-pane,.paste-en,.paste-zh{width:100%!important;flex:none!important;}
-    .hdr{flex-wrap:wrap;gap:8px;}
-    .mpad{padding:12px 10px!important;}
-    .modebtn{padding:7px 10px!important;font-size:12px!important;}
-    .tablbl{display:none;}
+    /* The word breakdown slides up from the bottom when you tap a word */
+    .info-pane{position:fixed!important;left:0;right:0;bottom:calc(63px + env(safe-area-inset-bottom));top:auto!important;z-index:55;width:auto!important;flex:none!important;max-height:62vh!important;border-radius:18px 18px 0 0;border:none;border-top:1px solid ${t.border};box-shadow:0 -10px 40px #0006;padding:10px 18px 18px;animation:sheetUp .25s ease both;}
+    .info-pane::before{content:"";display:block;width:40px;height:4px;border-radius:4px;background:${t.border};margin:0 auto 8px;}
+    .info-pane.idle{display:none;}
+    .sheet-close{display:flex;}
   }
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}}
 `;
 
 
@@ -120,7 +150,7 @@ TONE is 1-4 or 0. HSK is 1-6 or 0 if unknown. Output ONLY the lines.`,
 function DictSec({label,children}) {
   const t = useT();
   return <div style={{marginTop:14,paddingTop:14,borderTop:`1px solid ${t.border}`}}>
-    <div style={{fontSize:9,letterSpacing:"0.2em",color:t.gold,textTransform:"uppercase",marginBottom:7,fontFamily:"monospace"}}>{label}</div>
+    <div style={{fontSize:12,color:t.gold,fontWeight:600,marginBottom:7}}>{label}</div>
     {children}
   </div>;
 }
@@ -128,42 +158,42 @@ function DictSec({label,children}) {
 function DictZh({ d, onLookup }) {
   const t = useT();
   return (
-    <div style={{background:t.surface,border:`1px solid ${t.border}`,borderRadius:8,padding:"22px 24px"}}>
+    <div style={{background:t.surface,border:`1px solid ${t.border}`,borderRadius:14,padding:"22px 24px"}}>
       <div style={{fontSize:50,fontWeight:"bold",lineHeight:1.1,marginBottom:4,color:t.text}}>{d.word}</div>
-      {d.traditional&&d.traditional!==d.word&&<div style={{fontSize:12,color:t.faint,marginBottom:4}}>Traditional: {d.traditional}</div>}
-      {d.sounds_like&&<div style={{fontSize:16,color:t.text2,fontFamily:"monospace",marginBottom:10}}>"{d.sounds_like}"</div>}
+      {d.traditional&&d.traditional!==d.word&&<div style={{fontSize:14,color:t.faint,marginBottom:4}}>Traditional: {d.traditional}</div>}
+      {d.sounds_like&&<div style={{fontSize:16,color:t.text2,marginBottom:10}}>"{d.sounds_like}"</div>}
       <WordActions zh={d.word} source="dict" sounds={d.sounds_like||""} meaning={d.meanings?.[0]?.definition||""} tones={{}}/>
 
       {d.components?.length>0&&<DictSec label="Character Breakdown">
         {d.components.map((c,i)=>(
-          <div key={i} style={{display:"flex",alignItems:"center",gap:10,background:t.bg,borderRadius:4,padding:"6px 10px",marginBottom:4}}>
+          <div key={i} style={{display:"flex",alignItems:"center",gap:10,background:t.bg,borderRadius:8,padding:"6px 10px",marginBottom:4}}>
             <span style={{fontSize:20,minWidth:24,color:t.text}}>{c.char}</span>
-            <span style={{fontSize:11,color:t.faint,minWidth:52,fontFamily:"monospace"}}>{c.sounds_like||c.pinyin}</span>
-            <span style={{fontSize:12,color:t.muted}}>{c.meaning}</span>
+            <span style={{fontSize:13,color:t.faint,minWidth:52}}>{c.sounds_like||c.pinyin}</span>
+            <span style={{fontSize:14,color:t.muted}}>{c.meaning}</span>
           </div>
         ))}
       </DictSec>}
 
       {d.construction&&<DictSec label="Character Construction">
-        <div style={{fontSize:12,color:t.text3,lineHeight:1.8}}>{d.construction}</div>
+        <div style={{fontSize:14,color:t.text3,lineHeight:1.8}}>{d.construction}</div>
       </DictSec>}
 
       {d.meanings?.length>0&&<DictSec label="Definitions">
         {d.meanings.map((m,i)=>(
           <div key={i} style={{marginBottom:14,paddingBottom:14,borderBottom:`1px solid ${t.surface2}`}}>
-            <span style={{display:"inline-block",background:t.goldBg,borderRadius:3,color:t.gold,fontSize:10,padding:"2px 6px",marginRight:8,fontFamily:"monospace"}}>{m.part_of_speech}</span>
+            <span style={{display:"inline-block",background:t.goldBg,borderRadius:8,color:t.gold,fontSize:12,padding:"2px 6px",marginRight:8}}>{m.part_of_speech}</span>
             <span style={{fontSize:14,color:t.text2,lineHeight:1.6}}>{m.definition}</span>
             {m.example_zh&&<div style={{marginTop:7,paddingLeft:12,borderLeft:`2px solid ${t.border}`}}>
-              <div style={{fontSize:14,letterSpacing:"0.04em",marginBottom:2,color:t.text}}>{m.example_zh}</div>
-              {(m.example_sounds_like||m.example_pinyin)&&<div style={{fontSize:11,color:t.faint,marginBottom:2,fontFamily:"monospace"}}>{m.example_sounds_like||m.example_pinyin}</div>}
-              <div style={{fontSize:12,color:t.muted,fontStyle:"italic"}}>{m.example_en}</div>
+              <div style={{fontSize:14,marginBottom:2,color:t.text}}>{m.example_zh}</div>
+              {(m.example_sounds_like||m.example_pinyin)&&<div style={{fontSize:13,color:t.faint,marginBottom:2}}>{m.example_sounds_like||m.example_pinyin}</div>}
+              <div style={{fontSize:14,color:t.muted}}>{m.example_en}</div>
             </div>}
           </div>
         ))}
       </DictSec>}
 
       {d.etymology&&<DictSec label="Etymology">
-        <div style={{fontSize:12,color:t.text3,lineHeight:1.8,fontStyle:"italic"}}>{d.etymology}</div>
+        <div style={{fontSize:14,color:t.text3,lineHeight:1.8}}>{d.etymology}</div>
       </DictSec>}
 
       {d.related_words?.length>0&&<DictSec label="Related Words">
@@ -172,17 +202,17 @@ function DictZh({ d, onLookup }) {
             <div key={i} onClick={()=>onLookup&&onLookup(w.word)}
               onMouseEnter={e=>e.currentTarget.style.borderColor=t.accentBorder}
               onMouseLeave={e=>e.currentTarget.style.borderColor=t.border}
-              style={{background:t.bg,border:`1px solid ${t.border}`,borderRadius:6,padding:"9px 11px",cursor:"pointer",transition:"border-color 0.15s"}}>
+              style={{background:t.bg,border:`1px solid ${t.border}`,borderRadius:10,padding:"9px 11px",cursor:"pointer",transition:"border-color 0.15s"}}>
               <div style={{fontSize:20,marginBottom:2,color:t.text}}>{w.word}</div>
-              <div style={{fontSize:11,color:t.faint,marginBottom:3,fontFamily:"monospace"}}>{w.sounds_like||w.pinyin}</div>
-              <div style={{fontSize:11,color:t.muted,lineHeight:1.4}}>{w.meaning}</div>
+              <div style={{fontSize:13,color:t.faint,marginBottom:3}}>{w.sounds_like||w.pinyin}</div>
+              <div style={{fontSize:13,color:t.muted,lineHeight:1.4}}>{w.meaning}</div>
             </div>
           ))}
         </div>
       </DictSec>}
 
       {d.cultural_note&&<DictSec label="Cultural Note">
-        <div style={{fontSize:12,color:t.text3,lineHeight:1.8,fontStyle:"italic"}}>{d.cultural_note}</div>
+        <div style={{fontSize:14,color:t.text3,lineHeight:1.8}}>{d.cultural_note}</div>
       </DictSec>}
     </div>
   );
@@ -191,13 +221,13 @@ function DictZh({ d, onLookup }) {
 function DictEn({ d, onLookup }) {
   const t = useT();
   return (
-    <div style={{background:t.surface,border:`1px solid ${t.border}`,borderRadius:8,padding:"22px 24px"}}>
+    <div style={{background:t.surface,border:`1px solid ${t.border}`,borderRadius:14,padding:"22px 24px"}}>
       <div style={{fontSize:38,fontWeight:"bold",lineHeight:1.1,marginBottom:4,color:t.text}}>{d.english_word}</div>
-      <div style={{fontSize:11,color:t.faint,letterSpacing:"0.1em",textTransform:"uppercase",marginBottom:18}}>English → Chinese</div>
+      <div style={{fontSize:13,color:t.faint,fontWeight:600,marginBottom:18}}>English → Chinese</div>
       {d.entries?.map((entry,ei)=>(
         <div key={ei} style={{marginBottom:22,paddingBottom:22,borderBottom:`1px solid ${t.border}`}}>
           <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:12}}>
-            <span style={{display:"inline-block",background:t.goldBg,borderRadius:3,color:t.gold,fontSize:10,padding:"2px 6px",fontFamily:"monospace"}}>{entry.part_of_speech}</span>
+            <span style={{display:"inline-block",background:t.goldBg,borderRadius:8,color:t.gold,fontSize:12,padding:"2px 6px"}}>{entry.part_of_speech}</span>
             <span style={{fontSize:14,color:t.text2}}>{entry.meaning_en}</span>
           </div>
           {entry.chinese_translations?.map((tr,ti)=>(
@@ -205,27 +235,27 @@ function DictEn({ d, onLookup }) {
               onClick={()=>onLookup&&onLookup(tr.word)}
               onMouseEnter={e=>e.currentTarget.style.borderLeftColor=t.accent}
               onMouseLeave={e=>e.currentTarget.style.borderLeftColor=Object.values(TC(t.dark))[ti%4]||t.accent}
-              style={{background:t.bg,borderRadius:6,padding:"12px 14px",marginBottom:8,cursor:"pointer",borderLeft:`3px solid ${Object.values(TC(t.dark))[ti%4]||t.accent}`,transition:"border-left-color 0.15s"}}>
+              style={{background:t.bg,borderRadius:10,padding:"12px 14px",marginBottom:8,cursor:"pointer",borderLeft:`3px solid ${Object.values(TC(t.dark))[ti%4]||t.accent}`,transition:"border-left-color 0.15s"}}>
               <div style={{display:"flex",alignItems:"baseline",gap:12,marginBottom:4,flexWrap:"wrap"}}>
                 <span style={{fontSize:26,fontWeight:"bold",color:t.text}}>{tr.word}</span>
                 <span style={{fontSize:14,color:t.muted}}>{tr.pinyin}</span>
-                {tr.sounds_like&&<span style={{fontSize:12,color:t.text2,fontFamily:"monospace"}}>"{tr.sounds_like}"</span>}
+                {tr.sounds_like&&<span style={{fontSize:14,color:t.text2}}>"{tr.sounds_like}"</span>}
               </div>
-              {tr.literal_meaning&&<div style={{fontSize:12,color:t.faint,marginBottom:5,fontStyle:"italic"}}>lit. "{tr.literal_meaning}"</div>}
+              {tr.literal_meaning&&<div style={{fontSize:14,color:t.faint,marginBottom:5}}>lit. "{tr.literal_meaning}"</div>}
               {tr.example_zh&&<div style={{paddingLeft:10,borderLeft:`2px solid ${t.border}`,marginBottom:4}}>
-                <div style={{fontSize:13,letterSpacing:"0.04em",marginBottom:2,color:t.text}}>{tr.example_zh}</div>
-                {(tr.example_sounds_like||tr.example_pinyin)&&<div style={{fontSize:11,color:t.faint,marginBottom:2,fontFamily:"monospace"}}>{tr.example_sounds_like||tr.example_pinyin}</div>}
-                <div style={{fontSize:12,color:t.muted,fontStyle:"italic"}}>{tr.example_en}</div>
+                <div style={{fontSize:15,marginBottom:2,color:t.text}}>{tr.example_zh}</div>
+                {(tr.example_sounds_like||tr.example_pinyin)&&<div style={{fontSize:13,color:t.faint,marginBottom:2}}>{tr.example_sounds_like||tr.example_pinyin}</div>}
+                <div style={{fontSize:14,color:t.muted}}>{tr.example_en}</div>
               </div>}
-              {tr.notes&&<div style={{fontSize:11,color:t.faint,marginTop:4,fontStyle:"italic"}}>↳ {tr.notes}</div>}
+              {tr.notes&&<div style={{fontSize:13,color:t.faint,marginTop:4}}>↳ {tr.notes}</div>}
             </div>
           ))}
         </div>
       ))}
       {d.usage_note&&(
-        <div style={{background:t.bg,borderRadius:6,padding:"12px 14px",border:`1px solid ${t.border}`}}>
-          <div style={{fontSize:9,letterSpacing:"0.2em",color:t.gold,textTransform:"uppercase",marginBottom:6,fontFamily:"monospace"}}>Usage Note</div>
-          <div style={{fontSize:13,color:t.text3,lineHeight:1.7,fontStyle:"italic"}}>{d.usage_note}</div>
+        <div style={{background:t.bg,borderRadius:10,padding:"12px 14px",border:`1px solid ${t.border}`}}>
+          <div style={{fontSize:12,color:t.gold,fontWeight:600,marginBottom:6}}>Usage Note</div>
+          <div style={{fontSize:15,color:t.text3,lineHeight:1.7}}>{d.usage_note}</div>
         </div>
       )}
     </div>
@@ -235,12 +265,12 @@ function DictEn({ d, onLookup }) {
 /* ── Style helpers (theme-dependent) ─────────────────────────────── */
 function makeS(t) {
   return {
-    inp: {background:t.inputBg,border:`1px solid ${t.border}`,borderRadius:6,color:t.text,padding:"10px 14px",fontSize:14,fontFamily:"inherit",flex:1,minWidth:0},
-    btn: {background:t.accent,border:"none",borderRadius:6,color:t.btnText,padding:"10px 18px",fontSize:13,fontFamily:"inherit",cursor:"pointer",fontWeight:"bold",letterSpacing:"0.04em",whiteSpace:"nowrap"},
-    outBtn: {background:"transparent",border:`1px solid ${t.border}`,borderRadius:6,color:t.muted,padding:"10px 16px",fontSize:13,fontFamily:"inherit",cursor:"pointer",whiteSpace:"nowrap"},
-    toggle: (on) => ({background:on?t.accentBg:t.surface,border:`1px solid ${on?t.accentBorder:t.border}`,borderRadius:20,color:on?t.accent:t.faint,padding:"4px 13px",fontSize:12,cursor:"pointer",fontFamily:"inherit"}),
-    sugg: {background:t.surface2,border:`1px solid ${t.border}`,borderRadius:20,color:t.muted,padding:"6px 14px",fontSize:13,cursor:"pointer",fontFamily:"inherit"},
-    card: {background:t.surface,border:`1px solid ${t.border}`,borderRadius:8,padding:"20px 22px",marginBottom:12},
+    inp: {background:t.inputBg,border:`1px solid ${t.border}`,borderRadius:12,color:t.text,padding:"12px 14px",fontSize:16,flex:1,minWidth:0},
+    btn: {background:t.accent,border:"none",borderRadius:12,color:t.btnText,padding:"12px 20px",fontSize:15,cursor:"pointer",fontWeight:600,whiteSpace:"nowrap",minHeight:46},
+    outBtn: {background:t.surface,border:`1px solid ${t.border}`,borderRadius:12,color:t.text2,padding:"11px 16px",fontSize:15,cursor:"pointer",whiteSpace:"nowrap",minHeight:44},
+    toggle: (on) => ({background:on?t.accentBg:t.surface,border:`1px solid ${on?t.accentBorder:t.border}`,borderRadius:20,color:on?t.accent:t.text3,padding:"7px 14px",fontSize:14,fontWeight:on?600:400,cursor:"pointer",minHeight:36}),
+    sugg: {background:t.surface,border:`1px solid ${t.border}`,borderRadius:20,color:t.text2,padding:"8px 14px",fontSize:15,cursor:"pointer",minHeight:38},
+    card: {background:t.surface,border:`1px solid ${t.border}`,borderRadius:14,padding:"22px 24px",marginBottom:14},
   };
 }
 
@@ -250,7 +280,13 @@ const DICT_SUGG_EN = ["can","light","time","know"];
 
 /* ═══════════════════════════════════════════════════════════════════ */
 export default function Zidian() {
-  const [dark, setDark] = useState(true);
+  // Follows the device's light/dark setting until you pick one; your choice is remembered.
+  const [dark, setDarkState] = useState(() => {
+    const saved = localStorage.getItem("zidian.theme");
+    if (saved) return saved === "dark";
+    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true;
+  });
+  const setDark = (f) => setDarkState(d => { const v = typeof f === "function" ? f(d) : f; localStorage.setItem("zidian.theme", v ? "dark" : "light"); return v; });
   const t = dark ? DARK : LIGHT;
   const S = makeS(t);
 
@@ -505,44 +541,42 @@ No extra lines. No markdown. Just those 5 lines.`,
 
       {/* Copy toast */}
       {toast && (
-        <div style={{position:"fixed",bottom:24,left:"50%",transform:"translateX(-50%)",background:t.accent,color:"#fff",borderRadius:20,padding:"7px 18px",fontSize:13,fontFamily:"Georgia,serif",zIndex:9999,pointerEvents:"none",animation:"toastIn .2s ease both",whiteSpace:"nowrap"}}>
+        <div role="status" style={{position:"fixed",bottom:"calc(96px + env(safe-area-inset-bottom))",left:"50%",transform:"translateX(-50%)",background:t.text,color:t.bg,borderRadius:20,padding:"7px 18px",fontSize:15,zIndex:9999,pointerEvents:"none",animation:"toastIn .2s ease both",whiteSpace:"nowrap"}}>
           {toast}
         </div>
       )}
 
-      <div style={{fontFamily:"'Georgia','Noto Serif SC',serif",background:t.bg,color:t.text,minHeight:"100vh",display:"flex",flexDirection:"column"}}>
+      <div style={{background:t.bg,color:t.text,minHeight:"100vh",display:"flex",flexDirection:"column"}}>
 
         {/* Header */}
-        <div className="hdr" style={{background:t.surface,borderBottom:`1px solid ${t.border}`,padding:"12px 20px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:12}}>
-          <div style={{display:"flex",alignItems:"center",gap:12}}>
-            <span style={{fontSize:28,color:t.accent,fontWeight:"bold",lineHeight:1,textShadow:`0 0 16px ${t.accent}44`}}>字</span>
-            <div>
-              <div style={{fontSize:10,letterSpacing:"0.3em",color:t.accent,fontFamily:"monospace",fontWeight:"bold"}}>ZÌDIǍN</div>
-              <div style={{fontSize:11,color:t.muted}}>Interactive Chinese Reader</div>
+        <header className="hdr">
+          <div className="hdr-in">
+            <div style={{display:"flex",alignItems:"center",gap:10}}>
+              <span className="zh" aria-hidden="true" style={{display:"grid",placeItems:"center",width:36,height:36,borderRadius:10,background:t.accent,color:t.btnText,fontSize:21,fontWeight:700}}>字</span>
+              <div style={{lineHeight:1.2}}>
+                <div style={{fontSize:16,fontWeight:700,color:t.text,letterSpacing:"-0.01em"}}>Zìdiǎn</div>
+                <div className="tagline" style={{fontSize:14,color:t.muted}}>Interactive Chinese Reader</div>
+              </div>
+            </div>
+
+            <div style={{display:"flex",alignItems:"center",gap:10}}>
+              <nav className="tabbar" aria-label="Sections">
+                {[["reader","阅","Reader"],["paste","文","Text"],["dict","词","Dictionary"],["write","写","Write"],["journey","西","Journey"],["chat","聊","Chat"]].map(([id,zh,lbl])=>(
+                  <button key={id} className="modebtn" onClick={()=>setMode(id)} aria-current={mode===id?"page":undefined}>
+                    <span className="tabzh" aria-hidden="true">{zh}</span><span>{lbl}</span>
+                  </button>
+                ))}
+              </nav>
+              {/* Dark/light toggle */}
+              <button onClick={()=>setDark(d=>!d)} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} title={dark ? "Light mode" : "Dark mode"}
+                style={{display:"grid",placeItems:"center",width:38,height:38,flexShrink:0,background:t.surface2,border:`1px solid ${t.border}`,borderRadius:10,color:t.text2,fontSize:17,cursor:"pointer"}}>
+                {dark ? "☀" : "☾"}
+              </button>
             </div>
           </div>
+        </header>
 
-          <div style={{display:"flex",alignItems:"center",gap:10}}>
-            {/* Dark/light toggle */}
-            <button onClick={()=>setDark(d=>!d)}
-              style={{background:t.surface2,border:`1px solid ${t.border}`,borderRadius:20,color:t.muted,padding:"5px 12px",fontSize:12,cursor:"pointer",fontFamily:"inherit"}}>
-              {dark ? "☀ Light" : "☾ Dark"}
-            </button>
-
-            {/* Mode tabs */}
-            <div style={{display:"flex",background:t.bg,borderRadius:6,padding:3,gap:2}}>
-              {[["reader","阅","Reader"],["paste","文","Text"],["dict","词","Dictionary"],["write","写","Write"],["journey","西","Journey"],["chat","聊","Chat"]].map(([id,zh,lbl])=>(
-                <button key={id} className="modebtn"
-                  onClick={()=>setMode(id)}
-                  style={{background:mode===id?t.accent:"transparent",border:"none",color:mode===id?"#fff":t.muted,padding:"7px 14px",borderRadius:4,cursor:"pointer",fontSize:13,fontFamily:"inherit",transition:"all 0.15s"}}>
-                  {zh}<span className="tablbl"> {lbl}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="mpad" style={{flex:1,padding:"18px 20px",maxWidth:1140,width:"100%",margin:"0 auto"}}>
+        <main className="mpad" style={{flex:1,padding:"24px 20px 40px",maxWidth:1140,width:"100%",margin:"0 auto"}}>
 
           {/* ════ READER ════ */}
           {mode==="reader" && (
@@ -560,7 +594,7 @@ No extra lines. No markdown. Just those 5 lines.`,
                   <button onClick={()=>setShowGloss(v=>!v)} style={S.toggle(showGloss)}>{showGloss?"✓ ":""}英 English</button>
                   <div style={{display:"flex",gap:10,marginLeft:4,alignItems:"center"}}>
                     {[[1,"1st"],[2,"2nd"],[3,"3rd"],[4,"4th"]].map(([tone,lbl])=>(
-                      <span key={lbl} style={{display:"flex",alignItems:"center",gap:4,fontSize:11,color:t.text3}}>
+                      <span key={lbl} style={{display:"flex",alignItems:"center",gap:4,fontSize:13,color:t.text3}}>
                         <span style={{width:8,height:8,borderRadius:"50%",background:TC(t.dark)[tone],display:"inline-block",flexShrink:0}}/>
                         {lbl}
                       </span>
@@ -574,14 +608,14 @@ No extra lines. No markdown. Just those 5 lines.`,
                   {articleLoading && (
                     <div style={{...S.card,textAlign:"center",padding:"32px 24px"}}>
                       <div style={{marginBottom:10}}><Dots/></div>
-                      <div style={{color:t.faint,fontSize:13}}>Generating passage…</div>
+                      <div style={{color:t.faint,fontSize:15}}>Generating passage…</div>
                     </div>
                   )}
                   {articleError && !articleLoading && (
-                    <div style={{background:dark?"#1A0E0E":"#FFF0F0",border:`1px solid ${dark?"#4A2020":"#E0A0A0"}`,borderRadius:8,padding:"16px 20px",color:dark?"#C06060":"#A02020",fontSize:13,lineHeight:1.7,marginBottom:12}}>
+                    <div style={{background:dark?"#1A0E0E":"#FFF0F0",border:`1px solid ${dark?"#4A2020":"#E0A0A0"}`,borderRadius:14,padding:"16px 20px",color:dark?"#C06060":"#A02020",fontSize:15,lineHeight:1.7,marginBottom:12}}>
                       <strong>Generation failed.</strong>
-                      <div style={{marginTop:6,fontFamily:"monospace",fontSize:11,wordBreak:"break-all"}}>{articleError}</div>
-                      <button onClick={generateArticle} style={{...S.btn,marginTop:10,fontSize:12,padding:"6px 14px"}}>Retry</button>
+                      <div style={{marginTop:6,fontSize:13,wordBreak:"break-all"}}>{articleError}</div>
+                      <button onClick={generateArticle} style={{...S.btn,marginTop:10,fontSize:14,padding:"6px 14px"}}>Retry</button>
                     </div>
                   )}
                   {sections.map((sec,si)=>{
@@ -592,23 +626,23 @@ No extra lines. No markdown. Just those 5 lines.`,
                         <div onClick={()=>toggleCollapse(si)}
                           style={{display:"flex",alignItems:"center",justifyContent:"space-between",cursor:"pointer",marginBottom:isCollapsed?0:12}}>
                           <div>
-                            {si>0 && <div style={{fontSize:10,color:t.gold,letterSpacing:"0.1em",textTransform:"uppercase",marginBottom:3,opacity:0.7}}>▸ {sec.angle}</div>}
+                            {si>0 && <div style={{fontSize:12,color:t.gold,fontWeight:600,marginBottom:3,opacity:0.7}}>▸ {sec.angle}</div>}
                             <span style={{fontSize:19,fontWeight:"bold",color:t.text}}>{sec.title_zh}</span>
-                            <span style={{fontSize:11,color:t.muted,letterSpacing:"0.08em",textTransform:"uppercase",marginLeft:10}}>{sec.title_en}</span>
+                            <span style={{fontSize:13,color:t.muted,fontWeight:600,marginLeft:10}}>{sec.title_en}</span>
                           </div>
-                          <span style={{fontSize:12,color:t.fainter,marginLeft:12,flexShrink:0}}>{isCollapsed ? "▸" : "▾"}</span>
+                          <span style={{fontSize:14,color:t.fainter,marginLeft:12,flexShrink:0}}>{isCollapsed ? "▸" : "▾"}</span>
                         </div>
                         {/* Collapsible body */}
                         {!isCollapsed && <>
-                          <div style={{lineHeight:showGloss?3.8:showPinyin?3.1:2.2,letterSpacing:"0.05em",wordBreak:"break-word"}}>
-                            {sec.segments.map((seg,i)=>(
+                          <div style={{display:"flex",flexWrap:"wrap",alignItems:"flex-start",rowGap:6,wordBreak:"break-word"}}>
+                            {attachPunct(sec.segments).map((seg,i)=>(
                               <SegSpan key={i} seg={seg} charMap={charMap} showPinyin={showPinyin} showGloss={showGloss}
                                 isActive={panelState.word===seg.zh}
                                 onClick={()=>handleSegClick(seg)}/>
                             ))}
                           </div>
                           <div style={{height:1,background:t.border,margin:"14px 0"}}/>
-                          <div style={{fontSize:12,color:t.faint,lineHeight:1.8,fontStyle:"italic"}}>{sec.body_en}</div>
+                          <div style={{fontSize:14,color:t.faint,lineHeight:1.8}}>{sec.body_en}</div>
                         </>}
                       </div>
                     );
@@ -631,7 +665,7 @@ No extra lines. No markdown. Just those 5 lines.`,
                   {!sections.length && !articleLoading && !articleError && (
                     <div style={{textAlign:"center",padding:"40px 20px"}}>
                       <div style={{fontSize:60,color:t.ghost,marginBottom:12,lineHeight:1}}>阅</div>
-                      <div style={{fontSize:13,color:t.faint,marginBottom:16,lineHeight:1.8}}>
+                      <div style={{fontSize:15,color:t.faint,marginBottom:16,lineHeight:1.8}}>
                         Generate a passage on any topic.<br/>Click any word to copy it and see its breakdown.
                       </div>
                       <div style={{display:"flex",flexWrap:"wrap",gap:8,justifyContent:"center"}}>
@@ -640,8 +674,8 @@ No extra lines. No markdown. Just those 5 lines.`,
                     </div>
                   )}
                 </div>
-                <div className="info-pane">
-                  <InfoPanel ps={panelState} charMap={charMap} source="reader"/>
+                <div className={`info-pane${panelState.status==="idle"?" idle":""}`}>
+                  <InfoPanel ps={panelState} charMap={charMap} source="reader" onClose={()=>setPanelState({status:"idle",char:null,word:null,segPinyin:null,detail:null})}/>
                 </div>
               </div>
             </>
@@ -652,7 +686,7 @@ No extra lines. No markdown. Just those 5 lines.`,
             <>
               {!pasteData ? (
                 <div style={{maxWidth:680}}>
-                  <div style={{fontSize:13,color:t.faint,marginBottom:10,lineHeight:1.7}}>
+                  <div style={{fontSize:15,color:t.faint,marginBottom:10,lineHeight:1.7}}>
                     Paste any Chinese text below. It will be split into clickable words with pinyin, and translated on the left.
                   </div>
                   <textarea
@@ -664,7 +698,7 @@ No extra lines. No markdown. Just those 5 lines.`,
                   <button style={S.btn} onClick={processPaste} disabled={pasteLoading||!pasteInput.trim()}>
                     {pasteLoading ? <Dots/> : "分析 Analyze"}
                   </button>
-                  {pasteError && <div style={{marginTop:12,color:dark?"#C06060":"#A02020",fontSize:13}}>{pasteError}</div>}
+                  {pasteError && <div style={{marginTop:12,color:dark?"#C06060":"#A02020",fontSize:15}}>{pasteError}</div>}
                 </div>
               ) : (
                 <>
@@ -680,9 +714,9 @@ No extra lines. No markdown. Just those 5 lines.`,
                       <div style={S.card}>
                         <div style={{display:"flex",gap:24,alignItems:"flex-start"}}>
                           <div style={{flex:"1 1 55%",minWidth:0}}>
-                            <div style={{fontSize:9,letterSpacing:"0.2em",color:t.faint,textTransform:"uppercase",marginBottom:10,fontFamily:"monospace"}}>中文</div>
-                            <div style={{lineHeight:pasteGloss?3.8:pastePinyin?3.1:2.2,letterSpacing:"0.05em",wordBreak:"break-word"}}>
-                              {pasteData.segments.map((seg,i)=>(
+                            <div style={{fontSize:12,color:t.faint,fontWeight:600,marginBottom:10}}>中文</div>
+                            <div style={{display:"flex",flexWrap:"wrap",alignItems:"flex-start",rowGap:6,wordBreak:"break-word"}}>
+                              {attachPunct(pasteData.segments).map((seg,i)=>(
                                 <SegSpan key={i} seg={seg} charMap={pasteData.charMap} showPinyin={pastePinyin} showGloss={pasteGloss}
                                   isActive={pastePanel.word===seg.zh}
                                   onClick={()=>handlePasteClick(seg)}/>
@@ -690,14 +724,14 @@ No extra lines. No markdown. Just those 5 lines.`,
                             </div>
                           </div>
                           <div style={{flex:"0 0 38%",minWidth:180,borderLeft:`1px solid ${t.border}`,paddingLeft:20}}>
-                            <div style={{fontSize:9,letterSpacing:"0.2em",color:t.faint,textTransform:"uppercase",marginBottom:10,fontFamily:"monospace"}}>English</div>
-                            <div style={{fontSize:13,color:t.faint,lineHeight:1.9,fontStyle:"italic"}}>{pasteData.translation}</div>
+                            <div style={{fontSize:12,color:t.faint,fontWeight:600,marginBottom:10}}>English</div>
+                            <div style={{fontSize:15,color:t.faint,lineHeight:1.9}}>{pasteData.translation}</div>
                           </div>
                         </div>
                       </div>
                     </div>
-                    <div className="info-pane">
-                      <InfoPanel ps={pastePanel} charMap={pasteData.charMap} source="text"/>
+                    <div className={`info-pane${pastePanel.status==="idle"?" idle":""}`}>
+                      <InfoPanel ps={pastePanel} charMap={pasteData.charMap} source="text" onClose={()=>setPastePanel({status:"idle",char:null,word:null,segPinyin:null,detail:null})}/>
                     </div>
                   </div>
                 </>
@@ -718,7 +752,7 @@ No extra lines. No markdown. Just those 5 lines.`,
                   {dictLoading?<Dots/>:"查 Lookup"}
                 </button>
               </div>
-              {dictError && <div style={{background:dark?"#1A0E0E":"#FFF0F0",border:`1px solid ${dark?"#4A2020":"#E0A0A0"}`,borderRadius:8,padding:"12px 16px",color:dark?"#C06060":"#A02020",fontSize:13,marginBottom:12}}>{dictError}</div>}
+              {dictError && <div style={{background:dark?"#1A0E0E":"#FFF0F0",border:`1px solid ${dark?"#4A2020":"#E0A0A0"}`,borderRadius:8,padding:"12px 16px",color:dark?"#C06060":"#A02020",fontSize:15,marginBottom:12}}>{dictError}</div>}
               {dictResult && !dictLoading && (
                 <div className="fade-in">
                   {dictResult.mode==="zh"
@@ -729,11 +763,11 @@ No extra lines. No markdown. Just those 5 lines.`,
               {!dictResult && !dictLoading && (
                 <div style={{textAlign:"center",padding:"44px 20px"}}>
                   <div style={{fontSize:60,color:t.ghost,marginBottom:12,lineHeight:1}}>典</div>
-                  <div style={{fontSize:13,color:t.faint,marginBottom:8,lineHeight:1.8}}>Chinese input → character dictionary</div>
+                  <div style={{fontSize:15,color:t.faint,marginBottom:8,lineHeight:1.8}}>Chinese input → character dictionary</div>
                   <div style={{display:"flex",flexWrap:"wrap",gap:8,justifyContent:"center",marginBottom:14}}>
                     {DICT_SUGG_ZH.map(w=><button key={w} style={{...S.sugg,fontSize:18}} onClick={()=>lookupDict(w)}>{w}</button>)}
                   </div>
-                  <div style={{fontSize:13,color:t.faint,marginBottom:8,lineHeight:1.8}}>English input → translations by meaning</div>
+                  <div style={{fontSize:15,color:t.faint,marginBottom:8,lineHeight:1.8}}>English input → translations by meaning</div>
                   <div style={{display:"flex",flexWrap:"wrap",gap:8,justifyContent:"center"}}>
                     {DICT_SUGG_EN.map(w=><button key={w} style={S.sugg} onClick={()=>lookupDict(w)}>{w}</button>)}
                   </div>
@@ -742,7 +776,7 @@ No extra lines. No markdown. Just those 5 lines.`,
             </div>
           )}
 
-        </div>
+        </main>
       </div>
     </Th.Provider>
   );

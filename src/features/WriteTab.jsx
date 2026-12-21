@@ -25,9 +25,9 @@ export default function WriteTab() {
   const [learn, setLearn] = useState(null);        // word being shown in the "Write it" popup
   const [session, setSession] = useState(null);    // { queue, i, results }
 
-  const card = { background: t.surface, border: `1px solid ${t.border}`, borderRadius: 8, padding: "16px 18px" };
-  const btn = { background: t.accent, border: "none", color: t.btnText, borderRadius: 4, padding: "8px 16px", fontSize: 13, cursor: "pointer", fontFamily: "inherit" };
-  const ghost = { background: t.surface2, border: `1px solid ${t.border}`, color: t.text2, borderRadius: 4, padding: "6px 12px", fontSize: 12, cursor: "pointer", fontFamily: "inherit" };
+  const card = { background: t.surface, border: `1px solid ${t.border}`, borderRadius: 14, padding: "16px 18px" };
+  const btn = { background: t.accent, border: "none", color: t.btnText, borderRadius: 8, padding: "8px 16px", fontSize: 15, cursor: "pointer", fontFamily: "inherit" };
+  const ghost = { background: t.surface2, border: `1px solid ${t.border}`, color: t.text2, borderRadius: 8, padding: "6px 12px", fontSize: 14, cursor: "pointer", fontFamily: "inherit" };
 
   /* ── practice session ── */
   if (session) {
@@ -38,12 +38,12 @@ export default function WriteTab() {
         <div style={{ ...card, maxWidth: 520, margin: "0 auto", textAlign: "center" }} className="fade-in">
           <div style={{ fontSize: 34, color: t.accent, marginBottom: 6 }}>完</div>
           <div style={{ color: t.text, marginBottom: 4 }}>Practice done</div>
-          <div style={{ color: t.muted, fontSize: 13, marginBottom: 16 }}>{perfect} of {results.length} written with no mistakes</div>
+          <div style={{ color: t.muted, fontSize: 15, marginBottom: 16 }}>{perfect} of {results.length} written with no mistakes</div>
           <div style={{ textAlign: "left", marginBottom: 16 }}>
             {results.map((r) => (
               <div key={r.zh} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "6px 0", borderBottom: `1px solid ${t.surface2}` }}>
                 <ToneWord zh={r.zh} tones={r.tones} size={18} />
-                <span style={{ fontSize: 12, color: r.mistakes ? t.accent : t.gold, fontFamily: "monospace" }}>{r.mistakes ? `${r.mistakes} mistake${r.mistakes > 1 ? "s" : ""}` : "✓"}</span>
+                <span style={{ fontSize: 14, color: r.mistakes ? t.accent : t.gold }}>{r.mistakes ? `${r.mistakes} mistake${r.mistakes > 1 ? "s" : ""}` : "✓"}</span>
               </div>
             ))}
           </div>
@@ -56,12 +56,12 @@ export default function WriteTab() {
     return (
       <div style={{ ...card, maxWidth: 520, margin: "0 auto" }} className="fade-in">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-          <span style={{ fontSize: 11, color: t.muted, fontFamily: "monospace" }}>{i + 1} / {queue.length}</span>
+          <span style={{ fontSize: 13, color: t.muted }}>{i + 1} / {queue.length}</span>
           <button style={ghost} onClick={() => setSession(null)}>Stop</button>
         </div>
         <div style={{ textAlign: "center", marginBottom: 12 }}>
-          <div style={{ fontSize: 20, color: t.gold, fontFamily: "monospace" }}>{w.sounds || "—"}</div>
-          <div style={{ fontSize: 13, color: t.muted }}>{w.meaning}</div>
+          <div style={{ fontSize: 20, color: t.gold }}>{w.sounds || "—"}</div>
+          <div style={{ fontSize: 15, color: t.muted }}>{w.meaning}</div>
         </div>
         <WritePad key={w.zh + i} word={w.zh} tones={w.tones} mode="practice"
           onFinish={(mistakes) => {
@@ -89,13 +89,13 @@ export default function WriteTab() {
     <div className="fade-in" style={{ maxWidth: 820, margin: "0 auto" }}>
       <div style={{ display: "flex", gap: 10, marginBottom: 14, flexWrap: "wrap", alignItems: "center" }}>
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search saved words…"
-          style={{ flex: "1 1 200px", background: t.inputBg, border: `1px solid ${t.border}`, borderRadius: 4, color: t.text, padding: "9px 12px", fontSize: 14, fontFamily: "inherit" }} />
+          style={{ flex: "1 1 200px", background: t.inputBg, border: `1px solid ${t.border}`, borderRadius: 8, color: t.text, padding: "9px 12px", fontSize: 14, fontFamily: "inherit" }} />
         <button style={btn} disabled={!words.length} onClick={() => startPractice(10)}>写 Practice {Math.min(10, words.length) || ""}</button>
         {words.length > 10 && <button style={ghost} onClick={() => startPractice(words.length)}>All {words.length}</button>}
       </div>
 
       {!words.length && (
-        <div style={{ ...card, textAlign: "center", color: t.muted, fontSize: 13, lineHeight: 1.9, padding: "36px 20px" }}>
+        <div style={{ ...card, textAlign: "center", color: t.muted, fontSize: 15, lineHeight: 1.9, padding: "36px 20px" }}>
           <div style={{ fontSize: 30, color: t.faint, marginBottom: 8 }}>写</div>
           Your word bank is empty.<br />
           Click any word in Reader or Text, or look one up in Dictionary, then press <span style={{ color: t.gold }}>☆ Save</span>.
@@ -110,10 +110,10 @@ export default function WriteTab() {
               <button onClick={() => removeWord(w.zh)} title="Remove"
                 style={{ background: "transparent", border: "none", color: t.fainter, cursor: "pointer", fontSize: 16 }}>×</button>
             </div>
-            {w.sounds && <div style={{ fontSize: 12, color: t.gold, fontFamily: "monospace" }}>{w.sounds}</div>}
-            {w.meaning && <div style={{ fontSize: 12, color: t.text2, lineHeight: 1.5 }}>{w.meaning}</div>}
+            {w.sounds && <div style={{ fontSize: 14, color: t.gold }}>{w.sounds}</div>}
+            {w.meaning && <div style={{ fontSize: 14, color: t.text2, lineHeight: 1.5 }}>{w.meaning}</div>}
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6 }}>
-              <span style={{ fontSize: 10, color: t.fainter, fontFamily: "monospace" }}>
+              <span style={{ fontSize: 12, color: t.fainter }}>
                 {SOURCE_LABEL[w.source] || ""}{w.practice?.count ? ` · practised ${w.practice.count}×` : ""}
               </span>
               <button style={{ ...ghost, padding: "4px 10px" }} onClick={() => setLearn(w)}>✍ Write it</button>
@@ -125,8 +125,8 @@ export default function WriteTab() {
       {learn && (
         <Modal onClose={() => setLearn(null)}>
           <div style={{ textAlign: "center", marginBottom: 10 }}>
-            {learn.sounds && <div style={{ fontSize: 14, color: t.gold, fontFamily: "monospace" }}>{learn.sounds}</div>}
-            {learn.meaning && <div style={{ fontSize: 12, color: t.muted }}>{learn.meaning}</div>}
+            {learn.sounds && <div style={{ fontSize: 14, color: t.gold }}>{learn.sounds}</div>}
+            {learn.meaning && <div style={{ fontSize: 14, color: t.muted }}>{learn.meaning}</div>}
           </div>
           <WritePad word={learn.zh} tones={learn.tones} mode="learn" />
         </Modal>

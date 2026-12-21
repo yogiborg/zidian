@@ -31,3 +31,21 @@ export const useT = () => useContext(Th);
 
 export const isChinese = c => /[\u4e00-\u9fff\u3400-\u4dbf]/u.test(c);
 export const isChineseText = s => [...s].some(isChinese);
+
+/* ── Speech (device voice, free) ─────────────────────────────────── */
+export const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
+let zhVoice = null;
+function pickVoice() {
+  const voices = window.speechSynthesis.getVoices();
+  zhVoice = voices.find(v => /zh[-_]CN/i.test(v.lang)) || voices.find(v => /^zh/i.test(v.lang)) || null;
+}
+if (canSpeak) { pickVoice(); window.speechSynthesis.onvoiceschanged = pickVoice; }
+export function speak(text, rate = 0.8) {
+  if (!canSpeak || !text) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "zh-CN";
+  if (zhVoice) u.voice = zhVoice;
+  u.rate = rate;
+  window.speechSynthesis.speak(u);
+}

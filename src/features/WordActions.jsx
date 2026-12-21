@@ -4,7 +4,7 @@ import { useT, isChinese } from "../shared.js";
 import { useWordBank, saveWord, removeWord } from "./wordbank.js";
 import WritePad from "./WritePad.jsx";
 
-export function WordActions({ zh, sounds, meaning, tones, source }) {
+export function WordActions({ zh, sounds, meaning, tones, source, write = true }) {
   const t = useT();
   const words = useWordBank();
   const [writing, setWriting] = useState(false);
@@ -26,7 +26,7 @@ export function WordActions({ zh, sounds, meaning, tones, source }) {
           title={saved ? "Remove from word bank" : "Save to word bank"}>
           {saved ? "★ Saved" : "☆ Save"}
         </button>
-        <button style={btn(false)} onClick={() => setWriting(true)}>✍ Write it</button>
+        {write && <button style={btn(false)} onClick={() => setWriting(true)}>✍ Write it</button>}
       </div>
       {writing && (
         <Modal onClose={() => setWriting(false)}>

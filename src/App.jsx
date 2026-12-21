@@ -2,7 +2,7 @@ import { useState, useRef, useCallback } from "react";
 import { TC, DARK, LIGHT, Th, useT, isChinese, isChineseText } from "./shared.js";
 import { WordActions } from "./features/WordActions.jsx";
 import { callAPI, callAPIText, fetchWordDetail } from "./api.js";
-import { Dots, Sec, SegSpan, InfoPanel } from "./components.jsx";
+import { Dots, Sec, SegSpan, InfoPanel, SpeakButton } from "./components.jsx";
 import WriteTab from "./features/WriteTab.jsx";
 import JourneyTab from "./features/JourneyTab.jsx";
 import ChatTab from "./features/ChatTab.jsx";
@@ -129,7 +129,7 @@ function DictZh({ d, onLookup }) {
   const t = useT();
   return (
     <div style={{background:t.surface,border:`1px solid ${t.border}`,borderRadius:8,padding:"22px 24px"}}>
-      <div style={{fontSize:50,fontWeight:"bold",lineHeight:1.1,marginBottom:4,color:t.text}}>{d.word}</div>
+      <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:4}}><div style={{fontSize:50,fontWeight:"bold",lineHeight:1.1,color:t.text}}>{d.word}</div><SpeakButton text={d.word}/></div>
       {d.traditional&&d.traditional!==d.word&&<div style={{fontSize:12,color:t.faint,marginBottom:4}}>Traditional: {d.traditional}</div>}
       {d.sounds_like&&<div style={{fontSize:16,color:t.text2,fontFamily:"monospace",marginBottom:10}}>"{d.sounds_like}"</div>}
       <WordActions zh={d.word} source="dict" sounds={d.sounds_like||""} meaning={d.meanings?.[0]?.definition||""} tones={{}}/>

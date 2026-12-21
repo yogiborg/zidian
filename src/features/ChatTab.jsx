@@ -3,7 +3,7 @@
 // so a friends' shared-room transport can be added later without changing this screen.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT, isChinese } from "../shared.js";
-import { SegSpan, InfoPanel, Dots } from "../components.jsx";
+import { SegSpan, InfoPanel, Dots, SpeakButton } from "../components.jsx";
 import { WukongTransport, GREETING, WUKONG, newId, suggestChinese } from "./chat/transport.js";
 
 const KEY = "zidian.chat.v1";
@@ -121,6 +121,7 @@ export default function ChatTab({ onWord }) {
                     </div>
                     {m.en && (
                       <div style={{ textAlign: mine ? "right" : "left" }}>
+                        {!mine && <SpeakButton text={m.zh} label="Play message" />}{" "}
                         <button onClick={() => setShowEn((v) => ({ ...v, [m.id]: !v[m.id] }))}
                           style={{ background: "transparent", border: "none", color: t.fainter, fontSize: 10, cursor: "pointer", fontFamily: "monospace", padding: 0 }}>
                           {showEn[m.id] ? "▾ EN" : "▸ EN"}

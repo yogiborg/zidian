@@ -3,7 +3,7 @@
 // Tapping a word shows its spelling instantly; the full breakdown loads like everywhere else.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT, isChinese } from "../shared.js";
-import { SegSpan, InfoPanel, Dots } from "../components.jsx";
+import { SegSpan, InfoPanel, Dots, SpeakButton } from "../components.jsx";
 import index from "../data/journey/index.json";
 
 const KEY = "zidian.journey.v1";
@@ -114,7 +114,7 @@ export default function JourneyTab({ onWord }) {
               {page && (
                 <div key={`${chapter.n}-${pos.page}`} className="fade-in">
                   <div style={{ ...card, ...(page.t === "v" ? { borderLeft: `3px solid ${t.gold}`, background: t.surface } : {}) }}>
-                    {page.t === "v" && <div style={{ ...label, cursor: "default", marginBottom: 6 }}>Verse · 诗</div>}
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}><div style={{ ...label, cursor: "default" }}>{page.t === "v" ? "Verse · 诗" : ""}</div><SpeakButton text={page.s.map((x) => x[0]).join("").replace(/\n/g, "")} label="Play this page" /></div>
                     {words(page.s, true)}
                   </div>
 

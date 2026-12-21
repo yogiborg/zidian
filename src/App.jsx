@@ -11,7 +11,7 @@ import ChatTab from "./features/ChatTab.jsx";
 const globalCSS = (t) => `
   *{box-sizing:border-box;margin:0;padding:0;}
   html{-webkit-text-size-adjust:100%;}
-  body{background:${t.bg};color:${t.text};font-family:${FONT_SERIF};font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;}
+  body{background:${t.bg};color:${t.text};font-family:${FONT_UI};font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;}
   .zh{font-family:${FONT_ZH};}
   .ui,input,textarea,button,select{font-family:${FONT_UI};}
   input,textarea,button,select{font-size:inherit;line-height:inherit;}
@@ -40,13 +40,17 @@ const globalCSS = (t) => `
 
   /* Header + tabs */
   .hdr{position:sticky;top:0;z-index:50;background:${t.surface}ee;backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid ${t.border};}
-  .hdr-in{max-width:1140px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px;}
-  .tabbar{display:flex;gap:2px;background:${t.surface2};border:1px solid ${t.border};border-radius:12px;padding:3px;}
-  .modebtn{display:flex;align-items:center;gap:6px;background:transparent;border:none;color:${t.muted};padding:7px 12px;border-radius:9px;cursor:pointer;font-size:14px;font-weight:500;white-space:nowrap;}
-  .modebtn:hover{color:${t.text};background:${t.surface};}
-  .modebtn[aria-current="page"]{background:${t.surface};color:${t.text};box-shadow:0 1px 2px #0003;}
-  .modebtn .tabzh{font-family:${FONT_ZH};font-size:17px;font-weight:700;}
-  .modebtn[aria-current="page"] .tabzh{color:${t.brand};text-shadow:0 0 12px ${t.brand}66;}
+  .hdr-in{max-width:1140px;margin:0 auto;padding:8px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px;}
+  .tabbar{display:flex;gap:4px;}
+  .modebtn{position:relative;display:flex;align-items:center;gap:6px;background:transparent;border:none;color:${t.muted};padding:10px 12px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;}
+  .modebtn:hover{color:${t.text};}
+  .modebtn[aria-current="page"]{color:${t.text};}
+  .modebtn[aria-current="page"]::after{content:"";position:absolute;left:12px;right:12px;bottom:2px;height:2px;border-radius:2px;background:${t.brand};}
+  .modebtn .tabzh{display:none;font-family:${FONT_ZH};font-size:17px;font-weight:700;letter-spacing:0;}
+  .modebtn[aria-current="page"] .tabzh{color:${t.brand};}
+  .glow-ring{background:linear-gradient(90deg,${t.gold},${t.brand} 50%,#6b8af5);padding:1.5px;border-radius:999px;display:flex;flex:1;min-width:0;}
+  .glow-ring:focus-within{box-shadow:0 0 22px ${t.brand}44;}
+  .glow-ring input{border:none!important;border-radius:999px!important;background:${t.bg}!important;outline:none;}
 
   /* Reading layout */
   .reader-layout{display:flex;gap:24px;align-items:flex-start;}
@@ -63,16 +67,20 @@ const globalCSS = (t) => `
     .hdr .tagline{display:none;}
     /* Tabs become an app-style bar at the bottom of the screen */
     .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:60;border-radius:0;border:none;border-top:1px solid ${t.border};background:${t.surface}f5;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:4px 4px calc(4px + env(safe-area-inset-bottom));justify-content:space-around;}
-    .modebtn{flex:1;flex-direction:column;gap:1px;padding:6px 2px;font-size:11px;border-radius:8px;min-height:50px;justify-content:center;}
-    .modebtn[aria-current="page"]{box-shadow:none;background:${t.accentBg};}
+    .modebtn{flex:1;flex-direction:column;gap:2px;padding:6px 2px;font-size:10px;letter-spacing:.04em;border-radius:8px;min-height:52px;justify-content:center;}
+    .modebtn .tabzh{display:block;}
+    .modebtn[aria-current="page"]::after{display:none;}
+    .modebtn[aria-current="page"]{background:transparent;}
     .modebtn .tabzh{font-size:19px;line-height:1.1;}
     .mpad{padding:14px 12px calc(84px + env(safe-area-inset-bottom))!important;}
     .reader-layout,.paste-cols{flex-direction:column;}
     .article-pane,.paste-en,.paste-zh{width:100%!important;flex:none!important;}
     /* The word breakdown slides up from the bottom when you tap a word */
-    .info-pane{position:fixed!important;left:0;right:0;bottom:calc(63px + env(safe-area-inset-bottom));top:auto!important;z-index:55;width:auto!important;flex:none!important;max-height:62vh!important;border-radius:18px 18px 0 0;border:none;border-top:1px solid ${t.border};box-shadow:0 -10px 40px #0006;padding:10px 18px 18px;animation:sheetUp .25s ease both;}
+    .info-pane{position:fixed!important;left:0;right:0;bottom:calc(63px + env(safe-area-inset-bottom));top:auto!important;z-index:55;width:auto!important;flex:none!important;max-height:48vh!important;border-radius:18px 18px 0 0;border:none;border-top:1px solid ${t.border};box-shadow:0 -10px 40px #0006;padding:10px 18px 18px;animation:sheetUp .25s ease both;}
     .info-pane::before{content:"";display:block;width:40px;height:4px;border-radius:4px;background:${t.border};margin:0 auto 8px;}
     .info-pane.idle{display:none;}
+    /* Room to scroll the tapped word up above the sheet */
+    body:has(.info-pane:not(.idle)) .mpad{padding-bottom:calc(50vh + 80px)!important;}
     .sheet-close{display:flex;}
   }
   @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}}
@@ -272,10 +280,10 @@ function DictEn({ d, onLookup }) {
 function makeS(t) {
   return {
     inp: {background:t.inputBg,border:`1px solid ${t.border}`,borderRadius:12,color:t.text,padding:"12px 14px",fontSize:16,flex:1,minWidth:0},
-    btn: {background:t.btn,border:"none",borderRadius:12,color:t.btnText,padding:"12px 20px",fontSize:15,cursor:"pointer",fontWeight:600,whiteSpace:"nowrap",minHeight:46,boxShadow:`0 0 18px ${t.brand}33`},
+    btn: {background:t.btn,border:"none",borderRadius:999,color:t.btnText,padding:"12px 20px",fontSize:15,cursor:"pointer",fontWeight:600,whiteSpace:"nowrap",minHeight:46,boxShadow:`0 0 18px ${t.brand}33`},
     outBtn: {background:t.surface,border:`1px solid ${t.border}`,borderRadius:12,color:t.text2,padding:"11px 16px",fontSize:15,cursor:"pointer",whiteSpace:"nowrap",minHeight:44},
     // Display toggles are quiet (they're settings, not actions): neutral, with a check when on.
-    toggle: (on) => ({background:on?t.surface2:"transparent",border:`1px solid ${on?t.text3:t.border}`,borderRadius:20,color:on?t.text:t.muted,padding:"6px 13px",fontSize:14,fontWeight:on?600:400,cursor:"pointer",minHeight:36}),
+    toggle: (on) => ({background:on?t.surface2:"transparent",border:`1px solid ${on?t.border:"transparent"}`,borderRadius:20,color:on?t.text:t.muted,padding:"5px 12px",fontSize:13,fontWeight:600,cursor:"pointer",minHeight:34}),
     sugg: {background:t.surface,border:`1px solid ${t.border}`,borderRadius:20,color:t.text2,padding:"8px 14px",fontSize:15,cursor:"pointer",minHeight:38},
     card: {background:t.surface,border:`1px solid ${t.border}`,borderRadius:14,padding:"22px 24px",marginBottom:14},
   };
@@ -284,20 +292,6 @@ function makeS(t) {
 const READER_SUGG = ["冰 Ice","饺子 Dumplings","太空 Space","功夫 Kung Fu","茶 Tea","书法 Calligraphy","龙舟 Dragon Boat","半导体 Semiconductors"];
 const DICT_SUGG_ZH = ["水","龙","爱","学","冰","心"];
 const DICT_SUGG_EN = ["can","light","time","know"];
-
-// Tone key: colour, tone mark and name together, so it works without colour too.
-function ToneKey() {
-  const t = useT();
-  return (
-    <div className="ui" style={{display:"flex",gap:12,marginLeft:4,alignItems:"center",flexWrap:"wrap"}} aria-label="Tone key">
-      {[[1,"high"],[2,"rising"],[3,"dipping"],[4,"falling"]].map(([tone,lbl])=>(
-        <span key={tone} style={{display:"flex",alignItems:"center",gap:4,fontSize:13,color:t.text3}}>
-          <span aria-hidden="true" style={{fontWeight:800,fontSize:15,color:t.tones?TC(t.dark)[tone]:t.text2}}>{TONE_MARK[tone]}</span>{lbl}
-        </span>
-      ))}
-    </div>
-  );
-}
 
 /* ═══════════════════════════════════════════════════════════════════ */
 export default function Zidian() {
@@ -308,10 +302,8 @@ export default function Zidian() {
     return window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true;
   });
   const setDark = (f) => setDarkState(d => { const v = typeof f === "function" ? f(d) : f; localStorage.setItem("zidian.theme", v ? "dark" : "light"); return v; });
-  // Tone colours on/off (some people find the colours distracting); remembered.
-  const [tones, setTonesState] = useState(() => localStorage.getItem("zidian.tones") !== "off");
-  const setTones = (v) => { setTonesState(v); localStorage.setItem("zidian.tones", v ? "on" : "off"); };
-  const t = { ...(dark ? DARK : LIGHT), tones };
+  // Tone colours were removed from Chinese text (pitch lines show tones instead).
+  const t = { ...(dark ? DARK : LIGHT), tones: false };
   const S = makeS(t);
 
   const [mode, setMode] = useState("reader");
@@ -576,13 +568,10 @@ No extra lines. No markdown. Just those 5 lines.`,
         {/* Header */}
         <header className="hdr">
           <div className="hdr-in">
-            <div style={{display:"flex",alignItems:"center",gap:12}}>
-              <span className="zh" aria-hidden="true" style={{fontSize:34,fontWeight:700,lineHeight:1,color:t.brand,textShadow:`0 0 18px ${t.brand}66`}}>字</span>
-              <div style={{lineHeight:1.25}}>
-                <div className="ui" style={{fontSize:14,fontWeight:800,letterSpacing:"0.28em",color:t.accent}}>ZÌDIǍN</div>
-                <div className="tagline" style={{fontSize:13,color:t.muted}}>Chinese, one word at a time</div>
-              </div>
-            </div>
+            <button onClick={()=>setMode("reader")} aria-label="Zìdiǎn, home" title="Zìdiǎn"
+              style={{background:"none",border:"none",cursor:"pointer",padding:0,display:"grid",placeItems:"center"}}>
+              <span className="zh" aria-hidden="true" style={{fontSize:36,fontWeight:700,lineHeight:1,color:t.brand,textShadow:`0 0 18px ${t.brand}66`}}>字</span>
+            </button>
 
             <div style={{display:"flex",alignItems:"center",gap:8}}>
               <nav className="tabbar" aria-label="Sections">
@@ -592,14 +581,9 @@ No extra lines. No markdown. Just those 5 lines.`,
                   </button>
                 ))}
               </nav>
-              {/* Tone colours on/off */}
-              <button onClick={()=>setTones(!tones)} aria-pressed={tones} aria-label="Tone colours" title={tones ? "Hide tone colours" : "Show tone colours"}
-                style={{display:"flex",alignItems:"center",gap:2,height:40,padding:"0 10px",flexShrink:0,background:t.surface2,border:`1px solid ${t.border}`,borderRadius:10,cursor:"pointer"}}>
-                {[1,2,3,4].map(n=><span key={n} aria-hidden="true" style={{width:6,height:16,borderRadius:3,background:tones?TC(t.dark)[n]:t.fainter}}/>)}
-              </button>
               {/* Dark/light toggle */}
               <button onClick={()=>setDark(d=>!d)} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} title={dark ? "Light mode" : "Dark mode"}
-                style={{display:"grid",placeItems:"center",width:40,height:40,flexShrink:0,background:t.surface2,border:`1px solid ${t.border}`,borderRadius:10,color:t.text2,fontSize:17,cursor:"pointer"}}>
+                style={{display:"grid",placeItems:"center",width:40,height:40,flexShrink:0,background:"transparent",border:"none",borderRadius:20,color:t.muted,fontSize:17,cursor:"pointer"}}>
                 {dark ? "☀" : "☾"}
               </button>
             </div>
@@ -612,9 +596,9 @@ No extra lines. No markdown. Just those 5 lines.`,
           {mode==="reader" && (
             <>
               <div style={{display:"flex",gap:10,marginBottom:12,flexWrap:"wrap"}}>
-                <input style={S.inp} value={topicInput} onChange={e=>setTopicInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&generateArticle()} placeholder="Enter any topic…"/>
+                <div className="glow-ring"><input style={{...S.inp,padding:"13px 20px"}} aria-label="Topic" value={topicInput} onChange={e=>setTopicInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&generateArticle()} placeholder="Any topic: tea, space, football…"/></div>
                 <button id="gen-btn" style={S.btn} onClick={generateArticle} disabled={articleLoading||moreLoading}>
-                  {articleLoading ? <Dots/> : sections.length ? "New passage" : "生成 Generate"}
+                  {articleLoading ? <Dots/> : sections.length ? "New passage" : "Generate"}
                 </button>
               </div>
 
@@ -622,7 +606,6 @@ No extra lines. No markdown. Just those 5 lines.`,
                 <div style={{display:"flex",gap:8,marginBottom:14,flexWrap:"wrap",alignItems:"center"}}>
                   <button onClick={()=>setShowPinyin(v=>!v)} style={S.toggle(showPinyin)} aria-pressed={showPinyin}>{showPinyin?"✓ ":""}Sounds</button>
                   <button onClick={()=>setShowGloss(v=>!v)} style={S.toggle(showGloss)} aria-pressed={showGloss}>{showGloss?"✓ ":""}Meanings</button>
-                  <ToneKey/>
                 </div>
               )}
 
@@ -687,13 +670,12 @@ No extra lines. No markdown. Just those 5 lines.`,
                   )}
                   {!sections.length && !articleLoading && !articleError && (
                     <div className="fade-in" style={{...S.card,padding:"28px 24px"}}>
-                      <div className="zh" aria-hidden="true" style={{fontSize:44,color:t.brand,lineHeight:1,marginBottom:12,textShadow:`0 0 18px ${t.brand}55`}}>阅</div>
-                      <h1 style={{fontSize:24,fontWeight:700,color:t.text,marginBottom:6}}>Start here</h1>
+                                            <h1 style={{fontSize:24,fontWeight:700,color:t.text,marginBottom:6}}>Start here</h1>
                       <p style={{fontSize:16,color:t.text2,marginBottom:18,lineHeight:1.6}}>Read a short Chinese passage about anything you like. You don't need to know any Chinese yet.</p>
                       <ol className="ui" style={{listStyle:"none",display:"grid",gap:10,marginBottom:22}}>
-                        {[["1","Pick a topic below, or type your own, and press Generate."],["2","Tap any word to hear it, see what it means, and how it's built."],["3","Press ☆ Save on words you want to keep. Practise writing them in 写 Write."]].map(([n,txt])=>(
+                        {[["1","Pick a topic below, or type your own, and press Generate."],["2","Tap any word to see how to say it, what it means, and how it's written."],["3","Press ☆ Save on words you want to keep. Practise writing them in 写 Write."]].map(([n,txt])=>(
                           <li key={n} style={{display:"flex",gap:12,alignItems:"flex-start",fontSize:15,color:t.text2,lineHeight:1.5}}>
-                            <span aria-hidden="true" style={{display:"grid",placeItems:"center",width:26,height:26,flexShrink:0,borderRadius:13,background:t.accentBg,border:`1px solid ${t.accentBorder}`,color:t.accent,fontWeight:700,fontSize:13}}>{n}</span>{txt}
+                            <span aria-hidden="true" style={{display:"grid",placeItems:"center",width:28,height:28,flexShrink:0,borderRadius:6,background:{1:"#ec134d",2:"#e8b84b",3:"#6b8af5"}[n],color:"#0a0b09",fontWeight:800,fontSize:14}}>{n}</span>{txt}
                           </li>
                         ))}
                       </ol>
@@ -736,7 +718,6 @@ No extra lines. No markdown. Just those 5 lines.`,
                     <button onClick={()=>{setPasteData(null);setPasteInput("");}} style={S.outBtn}>← New text</button>
                     <button onClick={()=>setPastePinyin(v=>!v)} style={S.toggle(pastePinyin)} aria-pressed={pastePinyin}>{pastePinyin?"✓ ":""}Sounds</button>
                     <button onClick={()=>setPasteGloss(v=>!v)} style={S.toggle(pasteGloss)} aria-pressed={pasteGloss}>{pasteGloss?"✓ ":""}Meanings</button>
-                    <ToneKey/>
 
                   </div>
 

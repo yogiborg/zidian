@@ -6,16 +6,18 @@ Personal Chinese-learning site. React 18 + Vite, hosted on Cloudflare Pages
 ## Rules from the owner
 - Keep Reader, Text, Dictionary working as they do. New UI follows the Dec 2026 design
   (branch `feature/redesign`):
-  - Brand: the owner's colours in `src/shared.js` (ink-black/sage background, red `#ec134d`).
-    Don't replace them; text colours were only lightened/darkened to meet 4.5:1 contrast.
-    Red is used sparingly: `t.brand` for the glowing 字 logo and glows, `t.btn` (white text)
-    for primary buttons, `t.accent` for red text. Display toggles are neutral, not red.
-  - Type: serif (`FONT_SERIF`) for English prose and headings, `zh` class + `lang="zh-CN"` for
-    Chinese, `ui` class (sans) for small controls. Section labels use the `.label` class /
-    `Label` component (gold, letter-spaced caps). No text under 12px.
-  - Accessibility: tones never rely on colour alone (tone names/marks; `t.tones` lets users
-    switch colours off); clickable words are keyboard buttons; add a `SpeakButton` wherever
-    a learner would want to hear Chinese.
+  - Keep it simple and clean: the header is just the glowing red 字 logo; tabs are plain
+    uppercase text with a red underline (an icon bar at the bottom on phones).
+  - Brand: the owner's colours in `src/shared.js` (ink-black/sage, red `#ec134d`, gold,
+    cyan/green/blue). Chinese text is NOT coloured by tone (the owner cut that); the colours
+    are used in the UI instead: red for the logo, main buttons, the selected word/tab and stroke
+    animations; the gold→red→blue gradient ring on the topic input; colour blocks.
+  - Tones are shown as tiny pitch lines after each syllable (`Sounds` / `ToneGlyph` in
+    `src/components.jsx`), never as colours or standard pinyin tone marks.
+  - Type: sans (`FONT_UI`) for English, `zh` class + `lang="zh-CN"` for Chinese. Section labels
+    use the `.label` class / `Label` (gold, letter-spaced caps). No text under 12px.
+  - Word panel order: word + sounds + Save, Parts, Definitions, Time period, Strokes (animated).
+  - Clickable words are keyboard buttons; add a `SpeakButton` where a learner would want audio.
 - Phones: tabs are a bottom bar; the word breakdown (`.info-pane`) is a sheet that slides up
   above it. Give new panes `className={`info-pane${idle ? " idle" : ""}`}` and an `onClose`.
 - Always use the English-style pronunciation spelling (`sounds_like`, e.g. "nee how"),

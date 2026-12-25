@@ -1,6 +1,6 @@
 // "Save" + "Write it" buttons for the breakdown panel (and dictionary entries).
 import { useEffect, useState } from "react";
-import { useT, isChinese } from "../shared.js";
+import { useT, isChinese, pill } from "../shared.js";
 import { useWordBank, saveWord, removeWord } from "./wordbank.js";
 import WritePad from "./WritePad.jsx";
 
@@ -11,12 +11,7 @@ export function WordActions({ zh, sounds, meaning, tones, source, write = true }
   if (!zh || ![...zh].some(isChinese)) return null;
   const saved = words.some((w) => w.zh === zh);
 
-  const btn = (active) => ({
-    background: active ? t.goldBg : t.surface2,
-    border: `1px solid ${active ? t.gold : t.border}`,
-    color: active ? t.gold : t.text2,
-    borderRadius: 4, padding: "5px 11px", fontSize: 12, cursor: "pointer", fontFamily: "inherit",
-  });
+  const btn = (active) => pill(t, { on: active, size: "sm" });
 
   return (
     <>

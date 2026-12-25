@@ -1,6 +1,6 @@
 // 写 Write tab: your saved words, plus writing practice from memory.
 import { useState } from "react";
-import { TC, useT, isChinese } from "../shared.js";
+import { TC, useT, isChinese, pill } from "../shared.js";
 import { useWordBank, removeWord, recordPractice, practiceOrder } from "./wordbank.js";
 import WritePad from "./WritePad.jsx";
 import { Modal } from "./WordActions.jsx";
@@ -26,8 +26,8 @@ export default function WriteTab() {
   const [session, setSession] = useState(null);    // { queue, i, results }
 
   const card = { background: t.surface, border: `1px solid ${t.border}`, borderRadius: 8, padding: "16px 18px" };
-  const btn = { background: t.accent, border: "none", color: t.btnText, borderRadius: 4, padding: "8px 16px", fontSize: 13, cursor: "pointer", fontFamily: "inherit" };
-  const ghost = { background: t.surface2, border: `1px solid ${t.border}`, color: t.text2, borderRadius: 4, padding: "6px 12px", fontSize: 12, cursor: "pointer", fontFamily: "inherit" };
+  const btn = pill(t, { primary: true });
+  const ghost = pill(t, { size: "sm" });
 
   /* ── practice session ── */
   if (session) {
@@ -89,7 +89,7 @@ export default function WriteTab() {
     <div className="fade-in" style={{ maxWidth: 820, margin: "0 auto" }}>
       <div style={{ display: "flex", gap: 10, marginBottom: 14, flexWrap: "wrap", alignItems: "center" }}>
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search saved words…"
-          style={{ flex: "1 1 200px", background: t.inputBg, border: `1px solid ${t.border}`, borderRadius: 4, color: t.text, padding: "9px 12px", fontSize: 14, fontFamily: "inherit" }} />
+          style={{ flex: "1 1 200px", background: t.inputBg, border: `1px solid ${t.border}`, borderRadius: 999, color: t.text, padding: "9px 16px", fontSize: 14, fontFamily: "inherit" }} />
         <button style={btn} disabled={!words.length} onClick={() => startPractice(10)}>写 Practice {Math.min(10, words.length) || ""}</button>
         {words.length > 10 && <button style={ghost} onClick={() => startPractice(words.length)}>All {words.length}</button>}
       </div>

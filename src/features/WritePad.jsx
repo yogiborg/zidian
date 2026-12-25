@@ -3,7 +3,7 @@
 // mode "practice": blank grid, you write from memory; "Hint" shows the outline.
 import { useEffect, useRef, useState } from "react";
 import HanziWriter from "hanzi-writer";
-import { TC, useT, isChinese } from "../shared.js";
+import { TC, useT, isChinese, pill } from "../shared.js";
 
 export default function WritePad({ word, tones = {}, mode = "learn", onFinish }) {
   const t = useT();
@@ -82,10 +82,7 @@ export default function WritePad({ word, tones = {}, mode = "learn", onFinish })
 
   if (!chars.length) return null;
 
-  const btn = {
-    background: t.surface2, border: `1px solid ${t.border}`, borderRadius: 4, color: t.text2,
-    padding: "6px 12px", fontSize: 12, cursor: "pointer", fontFamily: "inherit",
-  };
+  const btn = pill(t, { size: "sm" });
   const grid = t.border;
 
   return (

@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback } from "react";
-import { TC, DARK, LIGHT, Th, useT, isChinese, isChineseText } from "./shared.js";
+import { TC, DARK, LIGHT, Th, useT, isChinese, isChineseText, pill } from "./shared.js";
 import { WordActions } from "./features/WordActions.jsx";
 import { callAPI, callAPIText, fetchWordDetail } from "./api.js";
 import { Dots, Sec, SegSpan, InfoPanel, SpeakButton } from "./components.jsx";
@@ -11,6 +11,10 @@ import ChatTab from "./features/ChatTab.jsx";
 const globalCSS = (t) => `
   *{box-sizing:border-box;margin:0;padding:0;}
   body{background:${t.bg};}
+  /* Fonts: Nunito for English; Chinese characters fall through to Noto Sans SC */
+  *{font-family:'Nunito','Noto Sans SC',system-ui,sans-serif!important;}
+  button:hover:not(:disabled){background-color:${t.accentBg}!important;}
+  button:focus-visible{outline:2px solid ${t.accent};outline-offset:2px;}
   input::placeholder{color:${t.fainter};}
   input:focus{border-color:${t.accent} !important;outline:none;}
   textarea:focus{border-color:${t.accent} !important;outline:none;}
@@ -235,11 +239,11 @@ function DictEn({ d, onLookup }) {
 /* ── Style helpers (theme-dependent) ─────────────────────────────── */
 function makeS(t) {
   return {
-    inp: {background:t.inputBg,border:`1px solid ${t.border}`,borderRadius:6,color:t.text,padding:"10px 14px",fontSize:14,fontFamily:"inherit",flex:1,minWidth:0},
-    btn: {background:t.accent,border:"none",borderRadius:6,color:t.btnText,padding:"10px 18px",fontSize:13,fontFamily:"inherit",cursor:"pointer",fontWeight:"bold",letterSpacing:"0.04em",whiteSpace:"nowrap"},
-    outBtn: {background:"transparent",border:`1px solid ${t.border}`,borderRadius:6,color:t.muted,padding:"10px 16px",fontSize:13,fontFamily:"inherit",cursor:"pointer",whiteSpace:"nowrap"},
-    toggle: (on) => ({background:on?t.accentBg:t.surface,border:`1px solid ${on?t.accentBorder:t.border}`,borderRadius:20,color:on?t.accent:t.faint,padding:"4px 13px",fontSize:12,cursor:"pointer",fontFamily:"inherit"}),
-    sugg: {background:t.surface2,border:`1px solid ${t.border}`,borderRadius:20,color:t.muted,padding:"6px 14px",fontSize:13,cursor:"pointer",fontFamily:"inherit"},
+    inp: {background:t.inputBg,border:`1px solid ${t.border}`,borderRadius:999,color:t.text,padding:"10px 18px",fontSize:14,fontFamily:"inherit",flex:1,minWidth:0},
+    btn: pill(t, { primary: true }),
+    outBtn: pill(t),
+    toggle: (on) => pill(t, { on, size: "sm" }),
+    sugg: pill(t, { size: "sm" }),
     card: {background:t.surface,border:`1px solid ${t.border}`,borderRadius:8,padding:"20px 22px",marginBottom:12},
   };
 }
@@ -525,16 +529,16 @@ No extra lines. No markdown. Just those 5 lines.`,
           <div style={{display:"flex",alignItems:"center",gap:10}}>
             {/* Dark/light toggle */}
             <button onClick={()=>setDark(d=>!d)}
-              style={{background:t.surface2,border:`1px solid ${t.border}`,borderRadius:20,color:t.muted,padding:"5px 12px",fontSize:12,cursor:"pointer",fontFamily:"inherit"}}>
+              style={pill(t, { size: "sm" })}>
               {dark ? "☀ Light" : "☾ Dark"}
             </button>
 
             {/* Mode tabs */}
-            <div style={{display:"flex",background:t.bg,borderRadius:6,padding:3,gap:2}}>
+            <div style={{display:"flex",background:"transparent",borderRadius:999,padding:3,gap:4}}>
               {[["reader","阅","Reader"],["paste","文","Text"],["dict","词","Dictionary"],["write","写","Write"],["journey","西","Journey"],["chat","聊","Chat"]].map(([id,zh,lbl])=>(
                 <button key={id} className="modebtn"
                   onClick={()=>setMode(id)}
-                  style={{background:mode===id?t.accent:"transparent",border:"none",color:mode===id?"#fff":t.muted,padding:"7px 14px",borderRadius:4,cursor:"pointer",fontSize:13,fontFamily:"inherit",transition:"all 0.15s"}}>
+                  style={{background:"transparent",border:`1.5px solid ${mode===id?t.accent:"transparent"}`,color:mode===id?t.accent:t.muted,padding:"6px 14px",borderRadius:999,cursor:"pointer",fontSize:13,fontWeight:mode===id?700:600,fontFamily:"inherit",transition:"all 0.15s"}}>
                   {zh}<span className="tablbl"> {lbl}</span>
                 </button>
               ))}
@@ -581,7 +585,7 @@ No extra lines. No markdown. Just those 5 lines.`,
                     <div style={{background:dark?"#1A0E0E":"#FFF0F0",border:`1px solid ${dark?"#4A2020":"#E0A0A0"}`,borderRadius:8,padding:"16px 20px",color:dark?"#C06060":"#A02020",fontSize:13,lineHeight:1.7,marginBottom:12}}>
                       <strong>Generation failed.</strong>
                       <div style={{marginTop:6,fontFamily:"monospace",fontSize:11,wordBreak:"break-all"}}>{articleError}</div>
-                      <button onClick={generateArticle} style={{...S.btn,marginTop:10,fontSize:12,padding:"6px 14px"}}>Retry</button>
+                      <button onClick={generateArticle} style={{...pill(t,{primary:true,size:"sm"}),marginTop:10}}>Retry</button>
                     </div>
                   )}
                   {sections.map((sec,si)=>{

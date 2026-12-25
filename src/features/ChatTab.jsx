@@ -2,7 +2,7 @@
 // History is kept in the browser. The screen talks only to a transport (see chat/transport.js),
 // so a friends' shared-room transport can be added later without changing this screen.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useT, isChinese } from "../shared.js";
+import { useT, isChinese, pill } from "../shared.js";
 import { SegSpan, InfoPanel, Dots, SpeakButton } from "../components.jsx";
 import { WukongTransport, GREETING, WUKONG, newId, suggestChinese } from "./chat/transport.js";
 
@@ -83,10 +83,10 @@ export default function ChatTab({ onWord }) {
   };
 
   const card = { background: t.surface, border: `1px solid ${t.border}`, borderRadius: 8 };
-  const toggle = (on) => ({ background: on ? t.accentBg : "transparent", border: `1px solid ${on ? t.accentBorder : t.border}`, color: on ? t.accent : t.muted, borderRadius: 14, padding: "3px 10px", fontSize: 11, cursor: "pointer", fontFamily: "inherit" });
-  const btn = { background: t.accent, border: "none", color: t.btnText, borderRadius: 4, padding: "9px 16px", fontSize: 13, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 };
-  const ghost = { background: t.surface2, border: `1px solid ${t.border}`, color: t.text2, borderRadius: 4, padding: "8px 12px", fontSize: 12, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 };
-  const field = { flex: 1, minWidth: 0, background: t.inputBg, border: `1px solid ${t.border}`, borderRadius: 4, color: t.text, padding: "9px 12px", fontSize: 15, fontFamily: "inherit", resize: "none" };
+  const toggle = (on) => pill(t, { on, size: "sm" });
+  const btn = { ...pill(t, { primary: true }), flexShrink: 0 };
+  const ghost = pill(t, { size: "sm" });
+  const field = { flex: 1, minWidth: 0, background: t.inputBg, border: `1px solid ${t.border}`, borderRadius: 999, color: t.text, padding: "9px 12px", fontSize: 15, fontFamily: "inherit", resize: "none" };
 
   return (
     <div className="fade-in">

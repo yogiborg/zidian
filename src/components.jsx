@@ -1,7 +1,7 @@
 // Shared UI: clickable word (SegSpan) and the breakdown panel (InfoPanel).
 import { useEffect, useRef, useState } from "react";
 import HanziWriter from "hanzi-writer";
-import { TC, useT, isChinese, canSpeak, speak } from "./shared.js";
+import { TC, useT, isChinese, canSpeak, speak, pill } from "./shared.js";
 import { WordActions } from "./features/WordActions.jsx";
 
 /* ── Small UI pieces ──────────────────────────────────────────────── */
@@ -70,7 +70,7 @@ export function SpeakButton({ text, label }) {
   if (!canSpeak || !text) return null;
   return (
     <button onClick={(e) => { e.stopPropagation(); speak(text); }} aria-label={label || `Play ${text}`} title="Listen"
-      style={{ background: t.surface2, border: `1px solid ${t.border}`, color: t.text2, borderRadius: 8, padding: "3px 9px", fontSize: 13, cursor: "pointer", lineHeight: 1.4 }}>🔊</button>
+      style={{ ...pill(t, { size: "sm" }), padding: "3px 11px" }}>🔊</button>
   );
 }
 

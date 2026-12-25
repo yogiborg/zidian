@@ -49,3 +49,21 @@ export function speak(text, rate = 0.8) {
   u.rate = rate;
   window.speechSynthesis.speak(u);
 }
+
+/* ── Buttons: rounded pills with a thin outline, no fill ─────────────
+   primary → red outline + red text (main action); default → grey outline.
+   on → for toggles that are switched on. size: "sm" | "md". */
+export function pill(t, { primary = false, on = false, size = "md" } = {}) {
+  const hot = primary || on;
+  return {
+    background: on ? t.accentBg : "transparent",
+    border: `1.5px solid ${hot ? t.accent : t.text3}`,
+    color: hot ? t.accent : t.text2,
+    borderRadius: 999,
+    padding: size === "sm" ? "5px 14px" : "9px 20px",
+    fontSize: size === "sm" ? 12 : 14,
+    fontWeight: primary ? 700 : 600,
+    fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap", lineHeight: 1.3,
+    transition: "background .15s, border-color .15s, color .15s",
+  };
+}

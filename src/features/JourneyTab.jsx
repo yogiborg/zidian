@@ -2,7 +2,7 @@
 // All page data is pre-built (src/data/journey/*.json), so reading never calls the AI.
 // Tapping a word shows its spelling instantly; the full breakdown loads like everywhere else.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useT, isChinese } from "../shared.js";
+import { useT, isChinese, pill } from "../shared.js";
 import { SegSpan, InfoPanel, Dots, SpeakButton } from "../components.jsx";
 import index from "../data/journey/index.json";
 
@@ -63,8 +63,8 @@ export default function JourneyTab({ onWord }) {
   });
 
   const card = { background: t.surface, border: `1px solid ${t.border}`, borderRadius: 8, padding: "18px 20px", marginBottom: 12 };
-  const nav = { background: t.surface2, border: `1px solid ${t.border}`, color: t.text2, borderRadius: 4, padding: "8px 16px", fontSize: 16, cursor: "pointer", fontFamily: "inherit" };
-  const toggle = (on) => ({ background: on ? t.accentBg : "transparent", border: `1px solid ${on ? t.accentBorder : t.border}`, color: on ? t.accent : t.muted, borderRadius: 14, padding: "3px 10px", fontSize: 11, cursor: "pointer", fontFamily: "inherit" });
+  const nav = { ...pill(t), fontSize: 16, padding: "7px 18px" };
+  const toggle = (on) => pill(t, { on, size: "sm" });
   const label = { fontSize: 9, letterSpacing: "0.2em", color: t.gold, textTransform: "uppercase", fontFamily: "monospace", cursor: "pointer", userSelect: "none" };
 
   const words = (segs, big) => (

@@ -88,7 +88,7 @@ export default function WritePad({ word, tones = {}, mode = "learn", onFinish })
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
       {chars.length > 1 && (
-        <div style={{ display: "flex", gap: 6, fontSize: 22 }}>
+        <div style={{ display: "flex", gap: 6, fontSize: 24 }}>
           {chars.map((c, i) => (
             <span key={i} onClick={() => setIdx(i)}
               style={{ cursor: "pointer", padding: "0 4px", borderBottom: `2px solid ${i === idx ? t.accent : "transparent"}`,
@@ -111,13 +111,13 @@ export default function WritePad({ word, tones = {}, mode = "learn", onFinish })
         </svg>
         <div ref={box} style={{ position: "absolute", inset: 0 }} />
         {status === "error" && (
-          <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: t.muted, fontSize: 12, textAlign: "center", padding: 20 }}>
+          <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: t.muted, fontSize: 15, textAlign: "center", padding: 20 }}>
             No stroke data for {ch}.
           </div>
         )}
       </div>
 
-      <div style={{ fontSize: 12, color: t.muted, minHeight: 18 }}>
+      <div style={{ fontSize: 15, color: t.muted, minHeight: 18 }}>
         {status === "loading" && "Loading strokes…"}
         {status === "animating" && "Watch the stroke order…"}
         {status === "writing" && (mode === "learn" ? "Now trace it" : "Write it from memory") + (charMistakes ? ` · ${charMistakes} miss${charMistakes > 1 ? "es" : ""}` : "")}

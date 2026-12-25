@@ -14,7 +14,7 @@ export function Dots() {
 export function Sec({label, children}) {
   const t = useT();
   return <div style={{marginTop:12,paddingTop:12,borderTop:`1px solid ${t.border}`}}>
-    <div style={{fontSize:9,letterSpacing:"0.2em",color:t.gold,textTransform:"uppercase",marginBottom:6,fontFamily:"monospace"}}>{label}</div>
+    <div style={{fontSize:13,letterSpacing:"0.2em",color:t.gold,textTransform:"uppercase",marginBottom:6,fontFamily:"monospace"}}>{label}</div>
     {children}
   </div>;
 }
@@ -35,12 +35,12 @@ export function SegSpan({ seg, charMap, showPinyin, showGloss, isActive, onClick
     <span onClick={onClick} onMouseEnter={()=>setHov(true)} onMouseLeave={()=>setHov(false)}
       style={{
         display:"inline-flex", flexDirection:"column", alignItems:"center",
-        cursor:"pointer", margin:"0 2px", verticalAlign:"top", padding:"1px 3px", borderRadius:3,
+        cursor:"pointer", margin:"0 3px 10px", verticalAlign:"top", padding:"3px 6px", borderRadius:8,
         background: isActive?activeBg: hov?t.accentBg:"transparent",
         borderBottom:`2px solid ${isActive?firstToneColor: hov?t.accentBorder:"transparent"}`,
         transition:"all 0.1s",
       }}>
-      <span style={{fontSize:20, lineHeight:1.2, transition:"color 0.1s"}}>
+      <span style={{fontSize:30, lineHeight:1.25, transition:"color 0.1s"}}>
         {zhChars.map((ch, ci) => {
           const cached = charMap[ch];
           const chColor = isChinese(ch) ? (cached ? TC(t.dark)[cached.tone]||TC(t.dark)[0] : t.text2) : t.fainter;
@@ -49,12 +49,12 @@ export function SegSpan({ seg, charMap, showPinyin, showGloss, isActive, onClick
         })}
       </span>
       {showPinyin && (seg.sounds_like || seg.pinyin) && (
-        <span style={{fontSize:10, color:isActive?firstToneColor:t.faint, lineHeight:1.3, fontFamily:"monospace"}}>
+        <span style={{fontSize:15, color:isActive?firstToneColor:t.text2, lineHeight:1.3, marginTop:2, whiteSpace:"nowrap"}}>
           {seg.sounds_like || seg.pinyin}
         </span>
       )}
       {showGloss && seg.en_gloss && (
-        <span style={{fontSize:9, color:t.fainter, lineHeight:1.2, maxWidth:64, textAlign:"center", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis"}}>
+        <span style={{fontSize:14, color:t.text3, lineHeight:1.3, marginTop:2, maxWidth:110, textAlign:"center", display:"-webkit-box", WebkitLineClamp:2, WebkitBoxOrient:"vertical", overflow:"hidden"}}>
           {seg.en_gloss}
         </span>
       )}
@@ -70,7 +70,7 @@ export function SpeakButton({ text, label }) {
   if (!canSpeak || !text) return null;
   return (
     <button onClick={(e) => { e.stopPropagation(); speak(text); }} aria-label={label || `Play ${text}`} title="Listen"
-      style={{ ...pill(t, { size: "sm" }), padding: "3px 11px" }}>🔊</button>
+      style={{ ...pill(t, { size: "sm" }), padding: "4px 12px" }}>🔊</button>
   );
 }
 
@@ -124,7 +124,7 @@ export function InfoPanel({ ps, charMap, source }) {
   const toneColor = basic ? (TC(t.dark)[basic.tone]||TC(t.dark)[0]) : t.accent;
 
   if (!ps || ps.status==="idle") return (
-    <div style={{textAlign:"center",padding:"32px 12px",color:t.fainter,fontSize:13,lineHeight:1.8}}>
+    <div style={{textAlign:"center",padding:"32px 12px",color:t.fainter,fontSize:15,lineHeight:1.8}}>
       <div style={{fontSize:26,color:t.ghost,marginBottom:10}}>←</div>
       Click any word to explore it.
     </div>
@@ -140,7 +140,7 @@ export function InfoPanel({ ps, charMap, source }) {
         })}
       </div>
       <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:8}}>
-        <span style={{fontSize:14, color:t.gold, fontFamily:"monospace"}}>{ps.segSounds || ps.detail?.sounds_like || ps.segPinyin || basic?.pinyin || ""}</span>
+        <span style={{fontSize:20, color:t.gold}}>{ps.segSounds || ps.detail?.sounds_like || ps.segPinyin || basic?.pinyin || ""}</span>
         <SpeakButton text={ps.word || ps.char} />
       </div>
       <WordActions zh={ps.word || ps.char} source={source} write={false}
@@ -149,7 +149,7 @@ export function InfoPanel({ ps, charMap, source }) {
         tones={Object.fromEntries([...(ps.word||ps.char||"")].filter(ch=>charMap[ch]).map(ch=>[ch,charMap[ch].tone]))}/>
 
       {ps.status==="loading-detail" && !ps.detail && (
-        <div style={{color:t.faint,fontSize:12,paddingTop:6}}><Dots/></div>
+        <div style={{color:t.faint,fontSize:15,paddingTop:6}}><Dots/></div>
       )}
 
       {ps.detail && <>
@@ -157,9 +157,9 @@ export function InfoPanel({ ps, charMap, source }) {
           <Sec label="Parts">
             {ps.detail.components.map((c,i)=>(
               <div key={i} style={{display:"flex",alignItems:"center",gap:10,background:t.bg,borderRadius:4,padding:"5px 9px",marginBottom:4}}>
-                <span style={{fontSize:18,minWidth:22,color:t.text}}>{c.part}</span>
-                <span style={{fontSize:11,color:t.faint,fontFamily:"monospace",minWidth:46}}>{c.sounds_like||c.pinyin}</span>
-                <span style={{fontSize:12,color:t.muted}}>{c.meaning}</span>
+                <span style={{fontSize:20,minWidth:22,color:t.text}}>{c.part}</span>
+                <span style={{fontSize:14,color:t.faint,fontFamily:"monospace",minWidth:46}}>{c.sounds_like||c.pinyin}</span>
+                <span style={{fontSize:15,color:t.muted}}>{c.meaning}</span>
               </div>
             ))}
           </Sec>
@@ -168,8 +168,8 @@ export function InfoPanel({ ps, charMap, source }) {
           <Sec label="Definitions">
             {ps.detail.definitions.map((m,i)=>(
               <div key={i} style={{marginBottom:9,paddingBottom:9,borderBottom:`1px solid ${t.surface2}`}}>
-                <span style={{display:"inline-block",background:t.goldBg,borderRadius:3,color:t.gold,fontSize:10,padding:"2px 6px",marginRight:7,fontFamily:"monospace"}}>{m.part_of_speech}</span>
-                <span style={{fontSize:13,color:t.text2,lineHeight:1.6}}>{m.definition}</span>
+                <span style={{display:"inline-block",background:t.goldBg,borderRadius:3,color:t.gold,fontSize:13,padding:"2px 6px",marginRight:7,fontFamily:"monospace"}}>{m.part_of_speech}</span>
+                <span style={{fontSize:15,color:t.text2,lineHeight:1.6}}>{m.definition}</span>
               </div>
             ))}
           </Sec>
@@ -178,9 +178,9 @@ export function InfoPanel({ ps, charMap, source }) {
           <Sec label="Time Period">
             {ps.detail.time_period.filter(x=>x?.when).map((x,i)=>(
               <div key={i} style={{marginBottom:8}}>
-                <span style={{display:"inline-block",background:t.goldBg,borderRadius:3,color:t.gold,fontSize:10,padding:"2px 6px",marginRight:7,fontFamily:"monospace"}}>{x.when}</span>
-                <span style={{fontSize:12,color:t.text2,lineHeight:1.6}}>{x.what}</span>
-                {x.phrase && <div style={{fontSize:12,color:t.muted,marginTop:2}}><span style={{color:t.text,fontSize:14}}>{x.phrase}</span>{x.phrase_en && <> · {x.phrase_en}</>}</div>}
+                <span style={{display:"inline-block",background:t.goldBg,borderRadius:3,color:t.gold,fontSize:13,padding:"2px 6px",marginRight:7,fontFamily:"monospace"}}>{x.when}</span>
+                <span style={{fontSize:15,color:t.text2,lineHeight:1.6}}>{x.what}</span>
+                {x.phrase && <div style={{fontSize:15,color:t.muted,marginTop:2}}><span style={{color:t.text,fontSize:16}}>{x.phrase}</span>{x.phrase_en && <> · {x.phrase_en}</>}</div>}
               </div>
             ))}
           </Sec>

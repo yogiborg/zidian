@@ -63,9 +63,9 @@ export default function JourneyTab({ onWord }) {
   });
 
   const card = { background: t.surface, border: `1px solid ${t.border}`, borderRadius: 8, padding: "18px 20px", marginBottom: 12 };
-  const nav = { ...pill(t), fontSize: 16, padding: "7px 18px" };
+  const nav = { ...pill(t), fontSize: 18, padding: "7px 18px" };
   const toggle = (on) => pill(t, { on, size: "sm" });
-  const label = { fontSize: 9, letterSpacing: "0.2em", color: t.gold, textTransform: "uppercase", fontFamily: "monospace", cursor: "pointer", userSelect: "none" };
+  const label = { fontSize: 13, letterSpacing: "0.2em", color: t.gold, textTransform: "uppercase", fontFamily: "monospace", cursor: "pointer", userSelect: "none" };
 
   const words = (segs, big) => (
     <div style={{ lineHeight: showGloss ? 3.8 : showPinyin ? 3.1 : 2.2, letterSpacing: "0.05em", wordBreak: "break-word", fontSize: big ? undefined : 15 }}>
@@ -86,7 +86,7 @@ export default function JourneyTab({ onWord }) {
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
         {index.map((c) => (
           <button key={c.n} onClick={() => setPos({ chapter: c.n, page: c.n === pos.chapter ? pos.page : 0 })}
-            style={{ ...toggle(c.n === pos.chapter), fontSize: 13, padding: "5px 12px" }}>第{CN_NUM[c.n] || c.n}回</button>
+            style={{ ...toggle(c.n === pos.chapter), fontSize: 15, padding: "5px 12px" }}>第{CN_NUM[c.n] || c.n}回</button>
         ))}
         <span style={{ flex: 1 }} />
         <button style={toggle(showPinyin)} onClick={() => setShowPinyin((v) => !v)}>Pinyin</button>
@@ -106,9 +106,9 @@ export default function JourneyTab({ onWord }) {
           {chapter && (
             <>
               <div style={{ marginBottom: 10 }}>
-                <div style={{ fontSize: 11, color: t.gold, fontFamily: "monospace", letterSpacing: "0.1em" }}>西游记 · 第{CN_NUM[chapter.n]}回</div>
-                <div style={{ fontSize: 18, color: t.text, fontWeight: "bold", margin: "2px 0" }}>{chapter.title}</div>
-                <div style={{ fontSize: 12, color: t.muted, fontStyle: "italic" }}>{chapter.title_en}</div>
+                <div style={{ fontSize: 14, color: t.gold, fontFamily: "monospace", letterSpacing: "0.1em" }}>西游记 · 第{CN_NUM[chapter.n]}回</div>
+                <div style={{ fontSize: 20, color: t.text, fontWeight: "bold", margin: "2px 0" }}>{chapter.title}</div>
+                <div style={{ fontSize: 15, color: t.muted }}>{chapter.title_en}</div>
               </div>
 
               {page && (
@@ -128,10 +128,10 @@ export default function JourneyTab({ onWord }) {
                   <div style={card}>
                     <div style={label} onClick={() => setOpen((o) => ({ ...o, english: !o.english }))}>{open.english ? "▾" : "▸"} English</div>
                     {open.english && (
-                      <div style={{ marginTop: 8, fontSize: 13, lineHeight: 1.7 }}>
+                      <div style={{ marginTop: 8, fontSize: 15, lineHeight: 1.7 }}>
                         <div style={{ color: t.text2 }}>{page.nat}</div>
                         {page.lit && page.lit !== page.nat && (
-                          <div style={{ color: t.muted, fontSize: 12, marginTop: 6 }}><span style={{ color: t.faint, fontFamily: "monospace", fontSize: 10 }}>LITERAL </span>{page.lit}</div>
+                          <div style={{ color: t.muted, fontSize: 15, marginTop: 6 }}><span style={{ color: t.faint, fontFamily: "monospace", fontSize: 13 }}>LITERAL </span>{page.lit}</div>
                         )}
                       </div>
                     )}
@@ -142,9 +142,9 @@ export default function JourneyTab({ onWord }) {
                       <div style={label} onClick={() => setOpen((o) => ({ ...o, notes: !o.notes }))}>{open.notes ? "▾" : "▸"} Notes · 注释</div>
                       {open.notes && page.notes.map(([term, sounds, explain], i) => (
                         <div key={i} style={{ marginTop: 8, paddingTop: i ? 8 : 0, borderTop: i ? `1px solid ${t.surface2}` : "none" }}>
-                          <span style={{ fontSize: 16, color: t.text, marginRight: 8 }}>{term}</span>
-                          <span style={{ fontSize: 11, color: t.gold, fontFamily: "monospace" }}>{sounds}</span>
-                          <div style={{ fontSize: 12, color: t.text3, lineHeight: 1.7, marginTop: 2 }}>{explain}</div>
+                          <span style={{ fontSize: 18, color: t.text, marginRight: 8 }}>{term}</span>
+                          <span style={{ fontSize: 14, color: t.gold, fontFamily: "monospace" }}>{sounds}</span>
+                          <div style={{ fontSize: 15, color: t.text3, lineHeight: 1.7, marginTop: 2 }}>{explain}</div>
                         </div>
                       ))}
                     </div>
@@ -155,15 +155,15 @@ export default function JourneyTab({ onWord }) {
               {!page && chapter.history && (
                 <div className="fade-in" style={{ ...card, borderLeft: `3px solid ${t.accent}` }}>
                   <div style={{ ...label, cursor: "default", color: t.accent }}>Real history · 历史</div>
-                  <div style={{ fontSize: 18, color: t.text, margin: "6px 0 2px", fontWeight: "bold" }}>{chapter.history.title}</div>
+                  <div style={{ fontSize: 20, color: t.text, margin: "6px 0 2px", fontWeight: "bold" }}>{chapter.history.title}</div>
                   <div style={{ marginBottom: 10 }}>
-                    <span style={{ fontSize: 22, color: t.text, marginRight: 8 }}>{chapter.history.zh}</span>
-                    <span style={{ fontSize: 12, color: t.gold, fontFamily: "monospace" }}>{chapter.history.sounds}</span>
+                    <span style={{ fontSize: 24, color: t.text, marginRight: 8 }}>{chapter.history.zh}</span>
+                    <span style={{ fontSize: 15, color: t.gold, fontFamily: "monospace" }}>{chapter.history.sounds}</span>
                   </div>
                   {chapter.history.body.map((para, i) => (
-                    <p key={i} style={{ fontSize: 13, color: t.text2, lineHeight: 1.8, marginBottom: 10 }}>{para}</p>
+                    <p key={i} style={{ fontSize: 15, color: t.text2, lineHeight: 1.8, marginBottom: 10 }}>{para}</p>
                   ))}
-                  <div style={{ fontSize: 12, color: t.muted, fontStyle: "italic" }}>
+                  <div style={{ fontSize: 15, color: t.muted }}>
                     {chapter.n < index.length ? "→ Next: chapter " + (chapter.n + 1) : "More chapters coming."}
                   </div>
                 </div>
@@ -176,7 +176,7 @@ export default function JourneyTab({ onWord }) {
                   <div style={{ height: 3, background: t.surface2, borderRadius: 2 }}>
                     <div style={{ height: 3, width: pct + "%", background: t.accent, borderRadius: 2, transition: "width .2s" }} />
                   </div>
-                  <div style={{ fontSize: 10, color: t.muted, fontFamily: "monospace", textAlign: "center", marginTop: 4 }}>
+                  <div style={{ fontSize: 13, color: t.muted, fontFamily: "monospace", textAlign: "center", marginTop: 4 }}>
                     {pos.page < last ? `${pos.page + 1} / ${last}` : "history"}
                   </div>
                 </div>

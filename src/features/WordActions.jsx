@@ -26,8 +26,8 @@ export function WordActions({ zh, sounds, meaning, tones, source, write = true }
       {writing && (
         <Modal onClose={() => setWriting(false)}>
           <div style={{ textAlign: "center", marginBottom: 10 }}>
-            {sounds && <div style={{ fontSize: 14, color: t.gold, fontFamily: "monospace" }}>{sounds}</div>}
-            {meaning && <div style={{ fontSize: 12, color: t.muted }}>{meaning}</div>}
+            {sounds && <div style={{ fontSize: 16, color: t.gold, fontFamily: "monospace" }}>{sounds}</div>}
+            {meaning && <div style={{ fontSize: 15, color: t.muted }}>{meaning}</div>}
           </div>
           <WritePad word={zh} tones={tones} mode="learn" />
         </Modal>
@@ -49,7 +49,7 @@ export function Modal({ onClose, children }) {
       <div onClick={(e) => e.stopPropagation()} className="fade-in"
         style={{ position: "relative", background: t.surface, border: `1px solid ${t.border}`, borderRadius: 8, padding: "20px 22px", maxWidth: "100%", maxHeight: "92vh", overflowY: "auto" }}>
         <button onClick={onClose} aria-label="Close"
-          style={{ position: "absolute", top: 6, right: 8, background: "transparent", border: "none", color: t.muted, fontSize: 20, cursor: "pointer" }}>×</button>
+          style={{ position: "absolute", top: 6, right: 8, background: "transparent", border: "none", color: t.muted, fontSize: 22, cursor: "pointer" }}>×</button>
         {children}
       </div>
     </div>

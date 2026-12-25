@@ -86,15 +86,15 @@ export default function ChatTab({ onWord }) {
   const toggle = (on) => pill(t, { on, size: "sm" });
   const btn = { ...pill(t, { primary: true }), flexShrink: 0 };
   const ghost = pill(t, { size: "sm" });
-  const field = { flex: 1, minWidth: 0, background: t.inputBg, border: `1px solid ${t.border}`, borderRadius: 999, color: t.text, padding: "9px 12px", fontSize: 15, fontFamily: "inherit", resize: "none" };
+  const field = { flex: 1, minWidth: 0, background: t.inputBg, border: `1px solid ${t.border}`, borderRadius: 999, color: t.text, padding: "9px 12px", fontSize: 17, fontFamily: "inherit", resize: "none" };
 
   return (
     <div className="fade-in">
       <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 12, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 22 }}>🐒</span>
+        <span style={{ fontSize: 24 }}>🐒</span>
         <div>
-          <div style={{ fontSize: 15, color: t.text, fontWeight: "bold" }}>孙悟空 <span style={{ fontSize: 11, color: t.gold, fontFamily: "monospace", fontWeight: "normal" }}>swun-woo-kong</span></div>
-          <div style={{ fontSize: 11, color: t.muted }}>The Monkey King · speaks simple Chinese</div>
+          <div style={{ fontSize: 17, color: t.text, fontWeight: "bold" }}>孙悟空 <span style={{ fontSize: 14, color: t.gold, fontFamily: "monospace", fontWeight: "normal" }}>swun-woo-kong</span></div>
+          <div style={{ fontSize: 14, color: t.muted }}>The Monkey King · speaks simple Chinese</div>
         </div>
         <span style={{ flex: 1 }} />
         <button style={toggle(showPinyin)} onClick={() => setShowPinyin((v) => !v)}>Pinyin</button>
@@ -123,10 +123,10 @@ export default function ChatTab({ onWord }) {
                       <div style={{ textAlign: mine ? "right" : "left" }}>
                         {!mine && <SpeakButton text={m.zh} label="Play message" />}{" "}
                         <button onClick={() => setShowEn((v) => ({ ...v, [m.id]: !v[m.id] }))}
-                          style={{ background: "transparent", border: "none", color: t.fainter, fontSize: 10, cursor: "pointer", fontFamily: "monospace", padding: 0 }}>
+                          style={{ background: "transparent", border: "none", color: t.fainter, fontSize: 13, cursor: "pointer", fontFamily: "monospace", padding: 0 }}>
                           {showEn[m.id] ? "▾ EN" : "▸ EN"}
                         </button>
-                        {showEn[m.id] && <div style={{ fontSize: 12, color: t.muted, fontStyle: "italic", marginTop: 2 }}>{m.en}</div>}
+                        {showEn[m.id] && <div style={{ fontSize: 15, color: t.muted, marginTop: 2 }}>{m.en}</div>}
                       </div>
                     )}
                   </div>
@@ -137,7 +137,7 @@ export default function ChatTab({ onWord }) {
             <div ref={bottom} />
           </div>
 
-          {error && <div style={{ color: t.accent, fontSize: 12, margin: "8px 2px" }}>{error}</div>}
+          {error && <div style={{ color: t.accent, fontSize: 15, margin: "8px 2px" }}>{error}</div>}
 
           {/* Chinese input */}
           <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
@@ -149,18 +149,18 @@ export default function ChatTab({ onWord }) {
 
           {/* Helper: English / mixed → suggested Chinese */}
           <div style={{ ...card, padding: "12px 14px", marginTop: 10 }}>
-            <div style={{ fontSize: 9, letterSpacing: "0.2em", color: t.gold, textTransform: "uppercase", fontFamily: "monospace", marginBottom: 8 }}>Helper · say it in English or mix</div>
+            <div style={{ fontSize: 13, letterSpacing: "0.2em", color: t.gold, textTransform: "uppercase", fontFamily: "monospace", marginBottom: 8 }}>Helper · say it in English or mix</div>
             <div style={{ display: "flex", gap: 8 }}>
-              <input value={helper} onChange={(e) => setHelper(e.target.value)} style={{ ...field, fontSize: 14 }}
+              <input value={helper} onChange={(e) => setHelper(e.target.value)} style={{ ...field, fontSize: 16 }}
                 placeholder="e.g. I want to eat a 桃子 too"
                 onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && suggest()} />
               <button style={ghost} onClick={suggest} disabled={!helper.trim() || suggesting}>{suggesting ? <Dots /> : "→ 中文"}</button>
             </div>
             {suggestion && (
               <div className="fade-in" style={{ marginTop: 10, padding: "10px 12px", background: t.bg, borderRadius: 6 }}>
-                <div style={{ fontSize: 18, color: t.text, letterSpacing: "0.04em" }}>{suggestion.zh}</div>
-                <div style={{ fontSize: 12, color: t.gold, fontFamily: "monospace", margin: "3px 0" }}>{suggestion.sounds}</div>
-                <div style={{ fontSize: 12, color: t.muted, fontStyle: "italic" }}>{suggestion.en}</div>
+                <div style={{ fontSize: 20, color: t.text, letterSpacing: "0.04em" }}>{suggestion.zh}</div>
+                <div style={{ fontSize: 15, color: t.gold, fontFamily: "monospace", margin: "3px 0" }}>{suggestion.sounds}</div>
+                <div style={{ fontSize: 15, color: t.muted }}>{suggestion.en}</div>
                 <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
                   <button style={ghost} onClick={() => { setInput(suggestion.zh); setHelper(""); setSuggestion(null); inputRef.current?.focus(); }}>✎ Use (edit before sending)</button>
                   <button style={{ ...ghost, background: "transparent" }} onClick={() => setSuggestion(null)}>✕</button>

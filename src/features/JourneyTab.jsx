@@ -2,8 +2,9 @@
 // All page data is pre-built (src/data/journey/*.json), so reading never calls the AI.
 // Tapping a word shows its spelling instantly; the full breakdown loads like everywhere else.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, ChevronLeft, Check } from "../icons.jsx";
 import { useT, isChinese, pill } from "../shared.js";
-import { SegSpan, InfoPanel, Dots, SpeakButton } from "../components.jsx";
+import { SegSpan, WordPane, Dots, SpeakButton } from "../components.jsx";
 import index from "../data/journey/index.json";
 
 const KEY = "zidian.journey.v1";
@@ -89,8 +90,8 @@ export default function JourneyTab({ onWord }) {
             style={{ ...toggle(c.n === pos.chapter), fontSize: 15, padding: "5px 12px" }}>第{CN_NUM[c.n] || c.n}回</button>
         ))}
         <span style={{ flex: 1 }} />
-        <button style={toggle(showPinyin)} onClick={() => setShowPinyin((v) => !v)}>Pinyin</button>
-        <button style={toggle(showGloss)} onClick={() => setShowGloss((v) => !v)}>Gloss</button>
+        <button style={{ ...toggle(showPinyin), display: "inline-flex", alignItems: "center", gap: 6, color: showPinyin ? t.text : t.muted }} aria-pressed={showPinyin} onClick={() => setShowPinyin((v) => !v)}>{showPinyin && <Check size={15} />}Pinyin</button>
+        <button style={{ ...toggle(showGloss), display: "inline-flex", alignItems: "center", gap: 6, color: showGloss ? t.text : t.muted }} aria-pressed={showGloss} onClick={() => setShowGloss((v) => !v)}>{showGloss && <Check size={15} />}English</button>
       </div>
 
       <div className="reader-layout">
@@ -120,13 +121,13 @@ export default function JourneyTab({ onWord }) {
 
                   {page.m && (
                     <div style={card}>
-                      <div style={label} onClick={() => setOpen((o) => ({ ...o, modern: !o.modern }))}>{open.modern ? "▾" : "▸"} Plain modern Chinese · 白话</div>
+                      <div style={label} onClick={() => setOpen((o) => ({ ...o, modern: !o.modern }))}>{open.modern ? <ChevronDown size={14}/> : <ChevronRight size={14}/>} Plain modern Chinese · 白话</div>
                       {open.modern && <div style={{ marginTop: 6 }}>{words(page.ms, false)}</div>}
                     </div>
                   )}
 
                   <div style={card}>
-                    <div style={label} onClick={() => setOpen((o) => ({ ...o, english: !o.english }))}>{open.english ? "▾" : "▸"} English</div>
+                    <div style={label} onClick={() => setOpen((o) => ({ ...o, english: !o.english }))}>{open.english ? <ChevronDown size={14}/> : <ChevronRight size={14}/>} English</div>
                     {open.english && (
                       <div style={{ marginTop: 8, fontSize: 15, lineHeight: 1.7 }}>
                         <div style={{ color: t.text2 }}>{page.nat}</div>
@@ -139,7 +140,7 @@ export default function JourneyTab({ onWord }) {
 
                   {page.notes?.length > 0 && (
                     <div style={card}>
-                      <div style={label} onClick={() => setOpen((o) => ({ ...o, notes: !o.notes }))}>{open.notes ? "▾" : "▸"} Notes · 注释</div>
+                      <div style={label} onClick={() => setOpen((o) => ({ ...o, notes: !o.notes }))}>{open.notes ? <ChevronDown size={14}/> : <ChevronRight size={14}/>} Notes · 注释</div>
                       {open.notes && page.notes.map(([term, sounds, explain], i) => (
                         <div key={i} style={{ marginTop: 8, paddingTop: i ? 8 : 0, borderTop: i ? `1px solid ${t.surface2}` : "none" }}>
                           <span style={{ fontSize: 18, color: t.text, marginRight: 8 }}>{term}</span>
@@ -171,7 +172,7 @@ export default function JourneyTab({ onWord }) {
 
               {/* Page navigation */}
               <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 4 }}>
-                <button style={nav} onClick={() => go(-1)} disabled={pos.chapter === 1 && pos.page === 0}>‹</button>
+                <button style={nav} onClick={() => go(-1)} disabled={pos.chapter === 1 && pos.page === 0} aria-label="Previous page"><ChevronLeft size={20}/></button>
                 <div style={{ flex: 1 }}>
                   <div style={{ height: 3, background: t.surface2, borderRadius: 2 }}>
                     <div style={{ height: 3, width: pct + "%", background: t.accent, borderRadius: 2, transition: "width .2s" }} />
@@ -180,15 +181,13 @@ export default function JourneyTab({ onWord }) {
                     {pos.page < last ? `${pos.page + 1} / ${last}` : "history"}
                   </div>
                 </div>
-                <button style={nav} onClick={() => go(1)} disabled={pos.chapter === index.length && pos.page >= last}>›</button>
+                <button style={nav} onClick={() => go(1)} disabled={pos.chapter === index.length && pos.page >= last} aria-label="Next page"><ChevronRight size={20}/></button>
               </div>
             </>
           )}
         </div>
 
-        <div className="info-pane">
-          <InfoPanel ps={panel} charMap={charMap} source="journey" />
-        </div>
+        <WordPane ps={panel} charMap={charMap} source="journey" onClose={() => setPanel({ status: "idle", char: null, word: null, segPinyin: null, detail: null })} />
       </div>
     </div>
   );

@@ -3,6 +3,7 @@
 // mode "practice": blank grid, you write from memory; "Hint" shows the outline.
 import { useEffect, useRef, useState } from "react";
 import HanziWriter from "hanzi-writer";
+import { Refresh } from "../icons.jsx";
 import { TC, useT, isChinese, pill } from "../shared.js";
 
 export default function WritePad({ word, tones = {}, mode = "learn", onFinish }) {
@@ -130,7 +131,7 @@ export default function WritePad({ word, tones = {}, mode = "learn", onFinish })
           <button style={btn} onClick={() => writer.current?.showOutline()}>Hint</button>
         )}
         {status === "done" && (
-          <button style={btn} onClick={() => { total.current = 0; setMistakes(0); setIdx(0); setRun((r) => r + 1); }}>↺ Again</button>
+          <button style={btn} onClick={() => { total.current = 0; setMistakes(0); setIdx(0); setRun((r) => r + 1); }}><Refresh size={15}/> Again</button>
         )}
       </div>
     </div>

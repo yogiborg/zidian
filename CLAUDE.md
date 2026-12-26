@@ -21,6 +21,13 @@ Personal Chinese-learning site. React 18 + Vite, hosted on Cloudflare Pages
   action, the selected word and the current tab. How to show tones is undecided: don't add
   tone words or new tone visuals without asking.
 - Art-forward touches (animations, character art) are on hold until the owner asks.
+- Navigation: logo, "Read" (Reader; Journey opens from the Reader home), and a "More" menu
+  (Text, Dictionary, Write, Chat). Line icons from `src/icons.jsx`, never emoji.
+- Only main actions are outlined (`pill(t,{primary:true})`); other buttons are quiet text.
+- Word panel = `WordPane` in `src/components.jsx`: side panel on desktop (only after a tap),
+  small bottom bar on phones that keeps the tapped word visible; "Details" expands it.
+- No Save button: every opened word is added to the word bank automatically (Write uses it).
+- Word lookups must never mention tones (no "rising tone" etc.).
 
 ## How it works
 - Memory: `src/memory.js`. Everything ever loaded (passages, word explanations, Dictionary,

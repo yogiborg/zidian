@@ -57,7 +57,7 @@ export function pill(t, { primary = false, on = false, size = "md" } = {}) {
   const hot = primary || on;
   return {
     background: on ? t.surface2 : "transparent",
-    border: `1.5px solid ${primary ? t.accent : on ? t.text2 : t.text3}`,
+    border: `1.5px solid ${primary ? t.accent : "transparent"}`,
     color: primary ? t.accent : on ? t.text : t.text2,
     borderRadius: 999,
     padding: size === "sm" ? "7px 16px" : "11px 22px",

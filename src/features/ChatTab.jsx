@@ -2,8 +2,9 @@
 // History is kept in the browser. The screen talks only to a transport (see chat/transport.js),
 // so a friends' shared-room transport can be added later without changing this screen.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, Close, Check } from "../icons.jsx";
 import { useT, isChinese, pill } from "../shared.js";
-import { SegSpan, InfoPanel, Dots, SpeakButton } from "../components.jsx";
+import { SegSpan, WordPane, Dots, SpeakButton } from "../components.jsx";
 import { WukongTransport, GREETING, WUKONG, newId, suggestChinese } from "./chat/transport.js";
 
 const KEY = "zidian.chat.v1";
@@ -97,8 +98,8 @@ export default function ChatTab({ onWord }) {
           <div style={{ fontSize: 14, color: t.muted }}>The Monkey King · speaks simple Chinese</div>
         </div>
         <span style={{ flex: 1 }} />
-        <button style={toggle(showPinyin)} onClick={() => setShowPinyin((v) => !v)}>Pinyin</button>
-        <button style={toggle(showGloss)} onClick={() => setShowGloss((v) => !v)}>Gloss</button>
+        <button style={{ ...toggle(showPinyin), display: "inline-flex", alignItems: "center", gap: 6, color: showPinyin ? t.text : t.muted }} aria-pressed={showPinyin} onClick={() => setShowPinyin((v) => !v)}>{showPinyin && <Check size={15} />}Pinyin</button>
+        <button style={{ ...toggle(showGloss), display: "inline-flex", alignItems: "center", gap: 6, color: showGloss ? t.text : t.muted }} aria-pressed={showGloss} onClick={() => setShowGloss((v) => !v)}>{showGloss && <Check size={15} />}English</button>
         <button style={toggle(false)} onClick={clear}>Clear</button>
       </div>
 
@@ -124,7 +125,7 @@ export default function ChatTab({ onWord }) {
                         {!mine && <SpeakButton text={m.zh} label="Play message" />}{" "}
                         <button onClick={() => setShowEn((v) => ({ ...v, [m.id]: !v[m.id] }))}
                           style={{ background: "transparent", border: "none", color: t.fainter, fontSize: 13, cursor: "pointer", fontFamily: "monospace", padding: 0 }}>
-                          {showEn[m.id] ? "▾ EN" : "▸ EN"}
+                          {showEn[m.id] ? <ChevronDown size={14}/> : <ChevronRight size={14}/>} English
                         </button>
                         {showEn[m.id] && <div style={{ fontSize: 15, color: t.muted, marginTop: 2 }}>{m.en}</div>}
                       </div>
@@ -163,16 +164,14 @@ export default function ChatTab({ onWord }) {
                 <div style={{ fontSize: 15, color: t.muted }}>{suggestion.en}</div>
                 <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
                   <button style={ghost} onClick={() => { setInput(suggestion.zh); setHelper(""); setSuggestion(null); inputRef.current?.focus(); }}>✎ Use (edit before sending)</button>
-                  <button style={{ ...ghost, background: "transparent" }} onClick={() => setSuggestion(null)}>✕</button>
+                  <button style={{ ...ghost, background: "transparent" }} onClick={() => setSuggestion(null)} aria-label="Dismiss"><Close size={16}/></button>
                 </div>
               </div>
             )}
           </div>
         </div>
 
-        <div className="info-pane">
-          <InfoPanel ps={panel} charMap={charMap} source="chat" />
-        </div>
+        <WordPane ps={panel} charMap={charMap} source="chat" onClose={() => setPanel({ status: "idle", char: null, word: null, segPinyin: null, detail: null })} />
       </div>
     </div>
   );

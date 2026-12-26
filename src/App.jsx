@@ -3,7 +3,9 @@ import { getWord, putWord, markOpened, recentWords, listPassages, savePassage, g
 import { TC, DARK, LIGHT, Th, useT, isChinese, isChineseText, pill } from "./shared.js";
 import { WordActions } from "./features/WordActions.jsx";
 import { callAPI, callAPIText, fetchWordDetail } from "./api.js";
-import { Dots, Sec, SegSpan, InfoPanel, SpeakButton } from "./components.jsx";
+import { Dots, Sec, SegSpan, WordPane, SpeakButton } from "./components.jsx";
+import { Refresh, Plus, ChevronDown, ChevronRight, ChevronUp, Sun, Moon, Book, ArrowLeft, Check } from "./icons.jsx";
+import { saveWord } from "./features/wordbank.js";
 import WriteTab from "./features/WriteTab.jsx";
 import JourneyTab from "./features/JourneyTab.jsx";
 import ChatTab from "./features/ChatTab.jsx";
@@ -14,9 +16,10 @@ const globalCSS = (t) => `
   body{background:${t.bg};}
   /* Fonts: Nunito for English; Chinese characters fall through to Noto Sans SC */
   *{font-family:'Nunito','Noto Sans SC',system-ui,sans-serif!important;}
-  button:hover:not(:disabled){background-color:${t.accentBg}!important;}
+  button:hover:not(:disabled){background-color:${t.surface2}!important;}
+  @keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
   button:focus-visible{outline:2px solid ${t.accent};outline-offset:2px;}
-  input::placeholder{color:${t.fainter};}
+  input::placeholder,textarea::placeholder{color:${t.muted};}
   input:focus{border-color:${t.accent} !important;outline:none;}
   textarea:focus{border-color:${t.accent} !important;outline:none;}
   button:disabled{opacity:0.4;cursor:not-allowed;}
@@ -31,23 +34,16 @@ const globalCSS = (t) => `
   .dot:nth-child(2){animation-delay:.2s}.dot:nth-child(3){animation-delay:.4s}
   .fade-in{animation:fadeIn .2s ease both;}
   .reader-layout{display:flex;gap:20px;align-items:flex-start;}
-  .info-pane{flex:0 0 340px;position:sticky;top:20px;background:${t.surface};border:1px solid ${t.border2};border-radius:18px;padding:20px;max-height:88vh;overflow-y:auto;}
-  .article-pane{flex:1 1 55%;min-width:0;}
+  .info-pane{flex:0 0 340px;position:sticky;top:20px;background:${t.surface};border-radius:18px;padding:22px;max-height:calc(100vh - 40px);overflow-y:auto;}
+  .article-pane{flex:1 1 auto;max-width:780px;min-width:0;}
   .paste-cols{display:flex;gap:24px;align-items:flex-start;}
   .paste-en{flex:0 0 38%;min-width:0;}
   .paste-zh{flex:1 1 55%;min-width:0;}
   @media(max-width:700px){
     .reader-layout,.paste-cols{flex-direction:column;}
-    .info-pane{flex:none!important;width:100%!important;position:static!important;max-height:none!important;}
     .article-pane,.paste-en,.paste-zh{width:100%!important;flex:none!important;}
-    .hdr{flex-wrap:wrap;gap:8px;}
     .mpad{padding:12px 10px!important;}
-    .hdr{position:relative;}
-    .hdr-right{width:100%;}
-    .themebtn{position:absolute;top:12px;right:14px;}
-    .tabs{width:100%;justify-content:space-between;padding:0!important;gap:0!important;}
-    .modebtn{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 2px!important;font-size:18px!important;border-radius:14px!important;}
-    .tablbl{display:block;font-size:12px;}
+    .article-pane{max-width:none;}
   }
 `;
 
@@ -249,7 +245,7 @@ function makeS(t) {
     outBtn: pill(t),
     toggle: (on) => pill(t, { on, size: "sm" }),
     sugg: pill(t, { size: "sm" }),
-    card: {background:t.surface,border:`1px solid ${t.border2}`,borderRadius:18,padding:"24px 26px",marginBottom:14},
+    card: {background:t.surface,borderRadius:18,padding:"24px 26px",marginBottom:14},
   };
 }
 
@@ -269,7 +265,7 @@ function RecentPanel({ currentId, onPassage, onWord, defaultOpen }) {
     <div style={{marginBottom:14}}>
       <button onClick={()=>setOpen(o=>!o)} aria-expanded={open}
         style={{display:"flex",alignItems:"center",gap:8,background:"none",border:"none",borderRadius:10,padding:"6px 4px",cursor:"pointer",color:t.text,fontSize:16,fontWeight:700}}>
-        <span style={{color:t.muted,width:14}}>{open ? "▾" : "▸"}</span>Recently read
+        <span style={{color:t.muted,display:"flex"}}>{open ? <ChevronDown size={18}/> : <ChevronRight size={18}/>}</span>Recently read
         
       </button>
       {open && (
@@ -303,6 +299,71 @@ function RecentPanel({ currentId, onPassage, onWord, defaultOpen }) {
         </div>
       )}
     </div>
+  );
+}
+
+// On/off switch for Pinyin / English: filled when on, plain when off.
+function Toggle({ on, onClick, children }) {
+  const t = useT();
+  return (
+    <button onClick={onClick} aria-pressed={on}
+      style={{...pill(t,{on,size:"sm"}),display:"inline-flex",alignItems:"center",gap:6,color:on?t.text:t.muted}}>
+      {on && <Check size={15}/>}{children}
+    </button>
+  );
+}
+
+// The other sections, tucked into one menu so the Reader stays the focus.
+const MORE = [["paste","文","Text","Paste your own Chinese"],["dict","词","Dictionary","Look up a word"],["write","写","Write","Practise writing words you've opened"],["chat","聊","Chat","Talk with the Monkey King"]];
+function MoreMenu({ mode, setMode }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const current = MORE.find(m => m[0] === mode);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", off); document.addEventListener("touchstart", off); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", off); document.removeEventListener("touchstart", off); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  return (
+    <div ref={ref} style={{position:"relative"}}>
+      <button onClick={()=>setOpen(o=>!o)} aria-expanded={open} aria-haspopup="menu"
+        style={{...pill(t,{size:"sm"}),display:"inline-flex",alignItems:"center",gap:6,border:`1.5px solid ${current?t.accent:"transparent"}`,color:current?t.accent:t.text2,fontWeight:700}}>
+        {current ? current[2] : "More"}<ChevronDown size={16}/>
+      </button>
+      {open && (
+        <div role="menu" className="fade-in" style={{position:"absolute",right:0,top:"calc(100% + 8px)",zIndex:100,minWidth:250,background:t.surface,border:`1px solid ${t.border}`,borderRadius:16,padding:6,boxShadow:"0 12px 32px #0008"}}>
+          {MORE.map(([id,zh,lbl,desc])=>(
+            <button key={id} role="menuitem" onClick={()=>{setMode(id);setOpen(false);}}
+              style={{display:"flex",alignItems:"center",gap:12,width:"100%",textAlign:"left",background:mode===id?t.surface2:"transparent",border:"none",borderRadius:12,padding:"10px 12px",cursor:"pointer",color:t.text}}>
+              <span style={{fontSize:20,width:24,textAlign:"center",color:mode===id?t.accent:t.text2}}>{zh}</span>
+              <span><span style={{display:"block",fontSize:16,fontWeight:700}}>{lbl}</span><span style={{display:"block",fontSize:13,color:t.muted}}>{desc}</span></span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Journey to the West, offered on the Reader home as a book to continue.
+function JourneyCard({ onOpen }) {
+  const t = useT();
+  let pos = { chapter: 1, page: 0 };
+  try { pos = { ...pos, ...JSON.parse(localStorage.getItem("zidian.journey.v1") || "{}") }; } catch {}
+  const started = pos.chapter > 1 || pos.page > 0;
+  return (
+    <button onClick={onOpen}
+      style={{display:"flex",alignItems:"center",gap:16,width:"100%",textAlign:"left",background:t.surface,border:"none",borderRadius:18,padding:"16px 20px",marginBottom:14,cursor:"pointer",color:t.text}}>
+      <span style={{display:"grid",placeItems:"center",width:46,height:46,borderRadius:12,background:t.accent+"1f",color:t.accent,flexShrink:0}}><Book size={22}/></span>
+      <span style={{flex:1,minWidth:0}}>
+        <span style={{display:"block",fontSize:18,fontWeight:800}}>西游记 <span style={{fontWeight:600,color:t.text2}}>Journey to the West</span></span>
+        <span style={{display:"block",fontSize:14,color:t.muted,marginTop:2}}>{started ? `Continue · Chapter ${pos.chapter}, page ${pos.page + 1}` : "The original novel, broken down word by word"}</span>
+      </span>
+      <ChevronRight size={20} style={{color:t.muted}}/>
+    </button>
   );
 }
 
@@ -501,12 +562,14 @@ No extra lines. No markdown. Just those 5 lines.`,
     markOpened(seg.zh, seg.sounds_like);
     if (cache.current[key]) {
       setPanel({status:"done",char:firstCh,word:seg.zh,segPinyin:seg.pinyin,segSounds:seg.sounds_like||"",detail:cache.current[key]});
+      saveWord({ zh: seg.zh, sounds: seg.sounds_like || cache.current[key]?.sounds_like || "", meaning: cache.current[key]?.definitions?.[0]?.definition || "" });
       return;
     }
     setPanel({status:"loading-detail",char:firstCh,word:seg.zh,segPinyin:seg.pinyin,segSounds:seg.sounds_like||"",detail:null});
     try {
       const detail = await getDetail(key, cache);
       setPanel({status:"done",char:firstCh,word:seg.zh,segPinyin:seg.pinyin,segSounds:seg.sounds_like||"",detail});
+      saveWord({ zh: seg.zh, sounds: seg.sounds_like || detail?.sounds_like || "", meaning: detail?.definitions?.[0]?.definition || "" });
     } catch(e) { console.error(e); }
   }, []);
 
@@ -601,28 +664,19 @@ No extra lines. No markdown. Just those 5 lines.`,
       <div style={{fontFamily:"'Georgia','Noto Serif SC',serif",background:t.bg,color:t.text,minHeight:"100vh",display:"flex",flexDirection:"column"}}>
 
         {/* Header */}
-        <div className="hdr" style={{background:t.surface,borderBottom:`1px solid ${t.border}`,padding:"12px 20px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:12}}>
-          <div style={{display:"flex",alignItems:"center",gap:12}}>
-            <span role="img" aria-label="Zìdiǎn" style={{fontSize:36,color:t.accent,fontWeight:"bold",lineHeight:1,textShadow:`0 0 16px ${t.accent}55`}}>字</span>
-          </div>
-
-          <div className="hdr-right" style={{display:"flex",alignItems:"center",gap:10}}>
-            {/* Dark/light toggle */}
-            <button className="themebtn" onClick={()=>setDark(d=>!d)}
-              style={pill(t, { size: "sm" })}>
-              {dark ? "☀ Light" : "☾ Dark"}
+        <div className="hdr" style={{background:t.bg,borderBottom:`1px solid ${t.border2}`,padding:"10px 20px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:12}}>
+          <button onClick={()=>setMode("reader")} aria-label="Zìdiǎn, home" title="Zìdiǎn"
+            style={{background:"none",border:"none",borderRadius:10,padding:"2px 6px",cursor:"pointer",lineHeight:1}}>
+            <span style={{fontSize:34,color:t.accent,fontWeight:800,textShadow:`0 0 16px ${t.accent}55`}}>字</span>
+          </button>
+          <div style={{display:"flex",alignItems:"center",gap:6}}>
+            <button onClick={()=>setMode("reader")} aria-current={mode==="reader"||mode==="journey"?"page":undefined}
+              style={{...pill(t,{size:"sm"}),border:`1.5px solid ${mode==="reader"||mode==="journey"?t.accent:"transparent"}`,color:mode==="reader"||mode==="journey"?t.accent:t.text2,fontWeight:700}}>Read</button>
+            <MoreMenu mode={mode} setMode={setMode}/>
+            <button onClick={()=>setDark(d=>!d)} aria-label={dark?"Light mode":"Dark mode"} title={dark?"Light mode":"Dark mode"}
+              style={{display:"grid",placeItems:"center",width:40,height:40,background:"transparent",border:"none",borderRadius:20,color:t.muted,cursor:"pointer"}}>
+              {dark ? <Sun size={19}/> : <Moon size={19}/>}
             </button>
-
-            {/* Mode tabs */}
-            <div className="tabs" style={{display:"flex",background:"transparent",borderRadius:999,padding:3,gap:4}}>
-              {[["reader","阅","Reader"],["paste","文","Text"],["dict","词","Dictionary"],["write","写","Write"],["journey","西","Journey"],["chat","聊","Chat"]].map(([id,zh,lbl])=>(
-                <button key={id} className="modebtn"
-                  onClick={()=>setMode(id)}
-                  style={{background:"transparent",border:`1.5px solid ${mode===id?t.accent:"transparent"}`,color:mode===id?t.accent:t.muted,padding:"6px 14px",borderRadius:999,cursor:"pointer",fontSize:15,fontWeight:mode===id?700:600,fontFamily:"inherit",transition:"all 0.15s"}}>
-                  {zh}<span className="tablbl"> {lbl}</span>
-                </button>
-              ))}
-            </div>
           </div>
         </div>
 
@@ -634,17 +688,18 @@ No extra lines. No markdown. Just those 5 lines.`,
               <div style={{display:"flex",gap:10,marginBottom:12,flexWrap:"wrap"}}>
                 <input style={S.inp} value={topicInput} onChange={e=>setTopicInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&generateArticle()} placeholder="Enter any topic…"/>
                 <button style={S.btn} onClick={generateArticle} disabled={articleLoading||moreLoading}>
-                  {articleLoading ? <Dots/> : sections.length ? "↺ New" : "生成 Generate"}
+                  {articleLoading ? <Dots/> : sections.length ? <span style={{display:"inline-flex",alignItems:"center",gap:7}}><Refresh size={16}/>New</span> : "Generate"}
                 </button>
               </div>
 
+              {!sections.length && !articleLoading && <JourneyCard onOpen={()=>setMode("journey")}/>}
               <RecentPanel key={sections.length ? "reading" : "home"} defaultOpen={!sections.length && !articleLoading} currentId={passageId} onPassage={openPassage}
                 onWord={(w)=>handleWordClick({zh:w.zh, sounds_like:w.sounds}, detailCache, setPanelState, false)} />
 
               {(sections.length>0 || articleLoading) && (
                 <div style={{display:"flex",gap:8,marginBottom:14,flexWrap:"wrap",alignItems:"center"}}>
-                  <button onClick={()=>setShowPinyin(v=>!v)} style={S.toggle(showPinyin)}>{showPinyin?"✓ ":""}拼 Pinyin</button>
-                  <button onClick={()=>setShowGloss(v=>!v)} style={S.toggle(showGloss)}>{showGloss?"✓ ":""}英 English</button>
+                  <Toggle on={showPinyin} onClick={()=>setShowPinyin(v=>!v)}>Pinyin</Toggle>
+                  <Toggle on={showGloss} onClick={()=>setShowGloss(v=>!v)}>English</Toggle>
                 </div>
               )}
 
@@ -675,7 +730,7 @@ No extra lines. No markdown. Just those 5 lines.`,
                             <span style={{fontSize:27,fontWeight:700,color:t.text}}>{sec.title_zh}</span>
                             <span style={{display:"block",fontSize:14,color:t.muted,letterSpacing:"0.1em",textTransform:"uppercase",marginTop:4}}>{sec.title_en}</span>
                           </div>
-                          <span style={{fontSize:15,color:t.fainter,marginLeft:12,flexShrink:0}}>{isCollapsed ? "▸" : "▾"}</span>
+                          <span style={{color:t.muted,marginLeft:12,flexShrink:0}}>{isCollapsed ? <ChevronRight size={20}/> : <ChevronDown size={20}/>}</span>
                         </div>
                         {/* Collapsible body */}
                         {!isCollapsed && <>
@@ -695,7 +750,7 @@ No extra lines. No markdown. Just those 5 lines.`,
                   {sections.length>0 && !articleLoading && (
                     <div style={{display:"flex",gap:8,justifyContent:"center",marginTop:4,flexWrap:"wrap"}}>
                       <button onClick={loadMore} disabled={moreLoading} style={S.outBtn}>
-                        {moreLoading ? <span><Dots/>&nbsp; Loading…</span> : "+ More"}
+                        {moreLoading ? <span><Dots/>&nbsp; Loading…</span> : <span style={{display:"inline-flex",alignItems:"center",gap:6}}><Plus size={16}/>Read more</span>}
                       </button>
                       <button style={S.outBtn} onClick={()=>{
                         const allCollapsed = sections.every((_,i)=>collapsed[i]);
@@ -703,20 +758,12 @@ No extra lines. No markdown. Just those 5 lines.`,
                         if (!allCollapsed) sections.forEach((_,i)=>next[i]=true);
                         setCollapsed(next);
                       }}>
-                        {sections.every((_,i)=>collapsed[i]) ? "▸ Expand all" : "▾ Collapse all"}
+                        {sections.every((_,i)=>collapsed[i]) ? <span style={{display:"inline-flex",alignItems:"center",gap:6}}><ChevronDown size={16}/>Expand all</span> : <span style={{display:"inline-flex",alignItems:"center",gap:6}}><ChevronUp size={16}/>Collapse all</span>}
                       </button>
                     </div>
                   )}
-                  {!sections.length && !articleLoading && !articleError && (
-                    <div style={{textAlign:"center",padding:"48px 20px"}}>
-                      <div style={{fontSize:64,color:t.accent,marginBottom:14,lineHeight:1,fontWeight:700,textShadow:`0 0 24px ${t.accent}55`}}>阅</div>
-                      <div style={{fontSize:18,color:t.text2,lineHeight:1.7}}>Type any topic above and press <b style={{color:t.text}}>Generate</b>.<br/>Tap any word to see what it means.</div>
-                    </div>
-                  )}
                 </div>
-                <div className="info-pane">
-                  <InfoPanel ps={panelState} charMap={charMap} source="reader"/>
-                </div>
+                <WordPane ps={panelState} charMap={charMap} source="reader" onClose={()=>setPanelState({status:"idle",char:null,word:null,segPinyin:null,detail:null})}/>
               </div>
             </>
           )}
@@ -743,9 +790,9 @@ No extra lines. No markdown. Just those 5 lines.`,
               ) : (
                 <>
                   <div style={{display:"flex",gap:8,marginBottom:14,flexWrap:"wrap",alignItems:"center"}}>
-                    <button onClick={()=>{setPasteData(null);setPasteInput("");}} style={S.outBtn}>← New text</button>
-                    <button onClick={()=>setPastePinyin(v=>!v)} style={S.toggle(pastePinyin)}>{pastePinyin?"✓ ":""}拼 Pinyin</button>
-                    <button onClick={()=>setPasteGloss(v=>!v)} style={S.toggle(pasteGloss)}>{pasteGloss?"✓ ":""}英 English</button>
+                    <button onClick={()=>{setPasteData(null);setPasteInput("");}} style={{...S.outBtn,display:"inline-flex",alignItems:"center",gap:6}}><ArrowLeft size={16}/>New text</button>
+                    <Toggle on={pastePinyin} onClick={()=>setPastePinyin(v=>!v)}>Pinyin</Toggle>
+                    <Toggle on={pasteGloss} onClick={()=>setPasteGloss(v=>!v)}>English</Toggle>
 
                   </div>
 
@@ -770,9 +817,7 @@ No extra lines. No markdown. Just those 5 lines.`,
                         </div>
                       </div>
                     </div>
-                    <div className="info-pane">
-                      <InfoPanel ps={pastePanel} charMap={pasteData.charMap} source="text"/>
-                    </div>
+                    <WordPane ps={pastePanel} charMap={pasteData.charMap} source="text" onClose={()=>setPastePanel({status:"idle",char:null,word:null,segPinyin:null,detail:null})}/>
                   </div>
                 </>
               )}
@@ -781,7 +826,10 @@ No extra lines. No markdown. Just those 5 lines.`,
 
           {/* ════ DICTIONARY ════ */}
           {mode==="write" && <WriteTab/>}
-          {mode==="journey" && <JourneyTab onWord={handleWordClick}/>}
+          {mode==="journey" && <>
+            <button onClick={()=>setMode("reader")} style={{...S.outBtn,display:"inline-flex",alignItems:"center",gap:6,marginBottom:10,paddingLeft:6}}><ArrowLeft size={16}/>Reader</button>
+            <JourneyTab onWord={handleWordClick}/>
+          </>}
           {mode==="chat" && <ChatTab onWord={handleWordClick}/>}
 
           {mode==="dict" && (

@@ -1,8 +1,9 @@
-// 写 Write tab: your saved words, plus writing practice from memory.
+// 写 Write tab: words you've opened (they're added automatically), plus writing practice.
 import { useState } from "react";
 import { TC, useT, isChinese, pill } from "../shared.js";
 import { useWordBank, removeWord, recordPractice, practiceOrder } from "./wordbank.js";
 import WritePad from "./WritePad.jsx";
+import { Pen } from "../icons.jsx";
 import { Modal } from "./WordActions.jsx";
 
 const SOURCE_LABEL = { reader: "Reader", text: "Text", dict: "Dictionary", journey: "Journey", chat: "Chat" };
@@ -88,7 +89,7 @@ export default function WriteTab() {
   return (
     <div className="fade-in" style={{ maxWidth: 820, margin: "0 auto" }}>
       <div style={{ display: "flex", gap: 10, marginBottom: 14, flexWrap: "wrap", alignItems: "center" }}>
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search saved words…"
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your words…"
           style={{ flex: "1 1 200px", background: t.inputBg, border: `1px solid ${t.border}`, borderRadius: 999, color: t.text, padding: "9px 16px", fontSize: 16, fontFamily: "inherit" }} />
         <button style={btn} disabled={!words.length} onClick={() => startPractice(10)}>写 Practice {Math.min(10, words.length) || ""}</button>
         {words.length > 10 && <button style={ghost} onClick={() => startPractice(words.length)}>All {words.length}</button>}
@@ -98,8 +99,7 @@ export default function WriteTab() {
         <div style={{ ...card, textAlign: "center", color: t.muted, fontSize: 15, lineHeight: 1.9, padding: "36px 20px" }}>
           <div style={{ fontSize: 30, color: t.faint, marginBottom: 8 }}>写</div>
           Your word bank is empty.<br />
-          Click any word in Reader or Text, or look one up in Dictionary, then press <span style={{ color: t.gold }}>☆ Save</span>.
-        </div>
+          Words you open in the Reader show up here automatically, ready to practise.</div>
       )}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 10 }}>
@@ -116,7 +116,7 @@ export default function WriteTab() {
               <span style={{ fontSize: 13, color: t.fainter, fontFamily: "monospace" }}>
                 {SOURCE_LABEL[w.source] || ""}{w.practice?.count ? ` · practised ${w.practice.count}×` : ""}
               </span>
-              <button style={{ ...ghost, padding: "4px 10px" }} onClick={() => setLearn(w)}>✍ Write it</button>
+              <button style={{ ...ghost, padding: "4px 10px" }} onClick={() => setLearn(w)}><Pen size={15}/> Write it</button>
             </div>
           </div>
         ))}

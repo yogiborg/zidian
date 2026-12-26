@@ -11,7 +11,10 @@ const K = {
   words: "zidian.words.v1", passages: "zidian.passages.v1", current: "zidian.current.v1",
   dict: "zidian.dict.v1", paste: "zidian.paste.v1",
 };
-const LIMIT = { words: 1500, passages: 30, dict: 200, paste: 15 };
+// Recently read keeps the last 10 passages and lists the last 20 words. (Word explanations
+// themselves are kept longer, so a word you saw a while ago still opens instantly.)
+export const PASSAGE_LIMIT = 10, WORD_LIST_LIMIT = 20;
+const LIMIT = { words: 1500, passages: PASSAGE_LIMIT, dict: 200, paste: 15 };
 
 const read = (key, fallback) => {
   try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch { return fallback; }

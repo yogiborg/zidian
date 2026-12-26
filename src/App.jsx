@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import { getWord, putWord, markOpened, recentWords, listPassages, savePassage, currentPassage, setCurrent, getDict, putDict, getPaste, putPaste, clearHistory, useMemoryVersion } from "./memory.js";
+import { getWord, putWord, markOpened, recentWords, listPassages, savePassage, setCurrent, PASSAGE_LIMIT, WORD_LIST_LIMIT, getDict, putDict, getPaste, putPaste, clearHistory, useMemoryVersion } from "./memory.js";
 import { TC, DARK, LIGHT, Th, useT, isChinese, isChineseText, pill } from "./shared.js";
 import { WordActions } from "./features/WordActions.jsx";
 import { callAPI, callAPIText, fetchWordDetail } from "./api.js";
@@ -257,12 +257,12 @@ const DICT_SUGG_ZH = ["水","龙","爱","学","冰","心"];
 const DICT_SUGG_EN = ["can","light","time","know"];
 
 // Everything you've read and looked up, so you can go back to it instantly. Collapsed by default.
-function RecentPanel({ currentId, onPassage, onWord }) {
+function RecentPanel({ currentId, onPassage, onWord, defaultOpen }) {
   const t = useT();
   useMemoryVersion();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!defaultOpen);
   const passages = listPassages();
-  const words = recentWords(40);
+  const words = recentWords(WORD_LIST_LIMIT);
   if (!passages.length && !words.length) return null;
   const row = { display:"flex", alignItems:"baseline", gap:10, width:"100%", textAlign:"left", background:"none", border:"none", borderRadius:10, padding:"9px 10px", cursor:"pointer", color:t.text };
   return (
@@ -270,7 +270,7 @@ function RecentPanel({ currentId, onPassage, onWord }) {
       <button onClick={()=>setOpen(o=>!o)} aria-expanded={open}
         style={{display:"flex",alignItems:"center",gap:8,background:"none",border:"none",borderRadius:10,padding:"6px 4px",cursor:"pointer",color:t.text,fontSize:16,fontWeight:700}}>
         <span style={{color:t.muted,width:14}}>{open ? "▾" : "▸"}</span>Recently read
-        <span style={{color:t.muted,fontWeight:400,fontSize:15}}>{passages.length} passage{passages.length===1?"":"s"} · {words.length} word{words.length===1?"":"s"}</span>
+        <span style={{color:t.muted,fontWeight:400,fontSize:15}}>{passages.length}/{PASSAGE_LIMIT} passages · {words.length}/{WORD_LIST_LIMIT} words</span>
       </button>
       {open && (
         <div className="fade-in" style={{background:t.surface,border:`1px solid ${t.border2}`,borderRadius:18,padding:"14px 14px 10px",marginTop:6}}>
@@ -316,12 +316,12 @@ export default function Zidian() {
   const [toast, setToast] = useState(null);
 
   /* ── reader state ── */
-  const [resume] = useState(() => currentPassage());
-  const [topicInput, setTopicInput] = useState(resume?.topic || "");
-  const [currentTopic, setCurrentTopic] = useState(resume?.topic || "");
-  const [sections, setSections] = useState(resume?.sections || []);
-  const [charMap, setCharMap] = useState(resume?.charMap || {});
-  const [passageId, setPassageId] = useState(resume?.id || null);
+  // The site opens on the Recently read list, not the last passage.
+  const [topicInput, setTopicInput] = useState("");
+  const [currentTopic, setCurrentTopic] = useState("");
+  const [sections, setSections] = useState([]);
+  const [charMap, setCharMap] = useState({});
+  const [passageId, setPassageId] = useState(null);
   const [panelState, setPanelState] = useState({status:"idle",char:null,word:null,segPinyin:null,detail:null});
   const [articleLoading, setArticleLoading] = useState(false);
   const [moreLoading, setMoreLoading] = useState(false);
@@ -348,7 +348,7 @@ export default function Zidian() {
 
   const detailCache = useRef({});
   const pasteDetailCache = useRef({});
-  const usedAngles = useRef((resume?.sections || []).map(s => s.angle));
+  const usedAngles = useRef([]);
   const bgFetchActive = useRef(false);
 
   // In-flight detail requests, so a click and the background prefetch share one call.
@@ -635,7 +635,7 @@ No extra lines. No markdown. Just those 5 lines.`,
                 </button>
               </div>
 
-              <RecentPanel currentId={passageId} onPassage={openPassage}
+              <RecentPanel key={sections.length ? "reading" : "home"} defaultOpen={!sections.length && !articleLoading} currentId={passageId} onPassage={openPassage}
                 onWord={(w)=>handleWordClick({zh:w.zh, sounds_like:w.sounds}, detailCache, setPanelState, false)} />
 
               {(sections.length>0 || articleLoading) && (

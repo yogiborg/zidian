@@ -1,6 +1,7 @@
 // "Practise writing" button: opens the stroke-by-stroke writing pad for a word.
 // (There's no Save button: every word you open is remembered automatically.)
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useT, isChinese, pill } from "../shared.js";
 import WritePad from "./WritePad.jsx";
 import { Pen, Close } from "../icons.jsx";
@@ -35,6 +36,7 @@ export function Modal({ onClose, children }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
+    createPortal(
     <div onClick={onClose}
       style={{ position: "fixed", inset: 0, background: "#000a", zIndex: 9000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
       <div onClick={(e) => e.stopPropagation()} className="fade-in"
@@ -43,6 +45,7 @@ export function Modal({ onClose, children }) {
           style={{ position: "absolute", top: 8, right: 8, display: "grid", placeItems: "center", width: 36, height: 36, background: "transparent", border: "none", borderRadius: 18, color: t.muted, cursor: "pointer" }}><Close size={20} /></button>
         {children}
       </div>
-    </div>
+    </div>,
+      document.body)
   );
 }

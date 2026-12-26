@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import HanziWriter from "hanzi-writer";
 import { useT, isChinese, canSpeak, speak, pill } from "./shared.js";
-import { WordActions } from "./features/WordActions.jsx";
-import { Speaker, Close, ChevronUp } from "./icons.jsx";
+import { Modal } from "./features/WordActions.jsx";
+import WritePad from "./features/WritePad.jsx";
+import { Speaker, Close, ChevronUp, Pen } from "./icons.jsx";
 
 /* ── Small UI pieces ──────────────────────────────────────────────── */
 export function Dots() {
@@ -80,7 +81,7 @@ export function SpeakButton({ text, label }) {
 }
 
 /* ── Stroke animation: each character draws itself on a loop ──────── */
-function StrokeChar({ ch, size, color }) {
+function StrokeChar({ ch, size, color, onOpen }) {
   const t = useT();
   const box = useRef(null);
   const [failed, setFailed] = useState(false);
@@ -102,20 +103,22 @@ function StrokeChar({ ch, size, color }) {
     return () => { gone = true; try { w?.pauseAnimation(); } catch {} };
   }, [ch, size, color, t.surface2]);
   return (
-    <div style={{ position: "relative", width: size, height: size, borderRadius: 10, background: t.bg }}>
-      <div ref={box} role="img" aria-label={`How to write ${ch}`} />
+    <button onClick={onOpen} aria-label={`Practise writing ${ch}`} title="Tap to practise writing"
+      style={{ position: "relative", width: size, height: size, padding: 0, borderRadius: 10, background: t.bg, border: `1.5px solid ${t.border2}`, cursor: onOpen ? "pointer" : "default", display: "block" }}>
+      <div ref={box} aria-hidden="true" style={{ pointerEvents: "none" }} />
       {failed && <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: size * 0.7, color }}>{ch}</div>}
-    </div>
+      {onOpen && <span aria-hidden="true" style={{ position: "absolute", right: 5, bottom: 4, color: t.muted, lineHeight: 0 }}><Pen size={13} /></span>}
+    </button>
   );
 }
 
-export function StrokeAnimation({ word }) {
+export function StrokeAnimation({ word, onOpen }) {
   const t = useT();
   const chars = [...(word || "")].filter(isChinese);
   if (!chars.length) return null;
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-      {chars.map((ch, i) => <StrokeChar key={ch + i} ch={ch} size={chars.length > 2 ? 64 : 80} color={t.accent} />)}
+      {chars.map((ch, i) => <StrokeChar key={ch + i} ch={ch} size={chars.length > 2 ? 64 : 80} color={t.accent} onOpen={onOpen} />)}
     </div>
   );
 }
@@ -124,6 +127,7 @@ export function StrokeAnimation({ word }) {
 // peek = phone bar: just the word, its sound and main meaning.
 export function InfoPanel({ ps, charMap, source, onClose, peek = false, onExpand }) {
   const t = useT();
+  const [writing, setWriting] = useState(false);
   if (!ps || ps.status==="idle") return null;
   const word = ps.word || ps.char || "";
   const basic = charMap[ps.char];
@@ -175,7 +179,7 @@ export function InfoPanel({ ps, charMap, source, onClose, peek = false, onExpand
           <Sec label="Definitions">
             {d.definitions.map((m,i)=>(
               <div key={i} style={{marginBottom:10}}>
-                {m.part_of_speech && <div style={{fontSize:12,color:t.muted,letterSpacing:"0.1em",textTransform:"uppercase",fontWeight:700}}>{m.part_of_speech}</div>}
+                {m.part_of_speech && <span style={{display:"inline-block",background:t.goldBg,color:t.gold,borderRadius:999,fontSize:13,fontWeight:700,padding:"2px 10px",marginBottom:4}}>{m.part_of_speech}</span>}
                 <div style={{fontSize:16,color:i===0?t.text:t.text2,lineHeight:1.5}}>{m.definition}</div>
               </div>
             ))}
@@ -185,7 +189,7 @@ export function InfoPanel({ ps, charMap, source, onClose, peek = false, onExpand
           <Sec label="Time Period">
             {d.time_period.filter(x=>x?.when).map((x,i)=>(
               <div key={i} style={{marginBottom:10}}>
-                <div style={{fontSize:15,lineHeight:1.5}}><b style={{color:t.text,fontWeight:800,marginRight:8}}>{x.when}</b><span style={{color:t.text2}}>{x.what}</span></div>
+                <div style={{fontSize:15,lineHeight:1.6}}><span style={{display:"inline-block",background:t.goldBg,color:t.gold,borderRadius:999,fontSize:13,fontWeight:700,padding:"2px 10px",marginRight:8}}>{x.when}</span><span style={{color:t.text2}}>{x.what}</span></div>
                 {x.phrase && <div style={{fontSize:15,color:t.muted,marginTop:2}}><span style={{color:t.text,fontSize:16}}>{x.phrase}</span>{x.phrase_en && <> · {x.phrase_en}</>}</div>}
               </div>
             ))}
@@ -194,11 +198,17 @@ export function InfoPanel({ ps, charMap, source, onClose, peek = false, onExpand
       </>}
       {[...word].some(isChinese) && (
         <Sec label="Strokes">
-          <StrokeAnimation word={word} />
-          <div style={{marginTop:12}}>
-            <WordActions zh={word} source={source} sounds={sounds} meaning={meaning} />
-          </div>
+          <StrokeAnimation word={word} onOpen={() => setWriting(true)} />
         </Sec>
+      )}
+      {writing && (
+        <Modal onClose={() => setWriting(false)}>
+          <div style={{ textAlign: "center", marginBottom: 10 }}>
+            {sounds && <div style={{ fontSize: 17, color: t.gold }}>{sounds}</div>}
+            {meaning && <div style={{ fontSize: 15, color: t.muted }}>{meaning}</div>}
+          </div>
+          <WritePad word={word} tones={{}} mode="learn" />
+        </Modal>
       )}
     </div>
   );

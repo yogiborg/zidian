@@ -1,90 +1,108 @@
-// Remembers what you've already read and looked up, in this browser (localStorage),
-// so nothing is generated twice and the site opens where you left off.
-//   zidian.words.v1     word explanations, keyed by word (+ when you last opened it)
-//   zidian.passages.v1  generated Reader passages, newest first
-//   zidian.current.v1   id of the passage you were last reading
-//   zidian.dict.v1      Dictionary results, keyed by search
-//   zidian.paste.v1     Text tab results, keyed by the pasted text
+// Remembers what you've read and looked up, in this browser, so nothing is generated twice.
+//
+// Two layers:
+//  • Archive (IndexedDB "zidian"): everything ever loaded — passages, word explanations,
+//    Dictionary and Text results. No limit; it's just text, so thousands of entries is fine.
+//    Look up "christmas" again a year later and the saved passage opens with no AI call.
+//  • Recently read (localStorage): a short list for the Reader — last 10 passages, last 20 words.
 import { useEffect, useState } from "react";
 
-const K = {
-  words: "zidian.words.v1", passages: "zidian.passages.v1", current: "zidian.current.v1",
-  dict: "zidian.dict.v1", paste: "zidian.paste.v1",
-};
-// Recently read keeps the last 10 passages and lists the last 20 words. (Word explanations
-// themselves are kept longer, so a word you saw a while ago still opens instantly.)
 export const PASSAGE_LIMIT = 10, WORD_LIST_LIMIT = 20;
-const LIMIT = { words: 1500, passages: PASSAGE_LIMIT, dict: 200, paste: 15 };
+const RECENT = { passages: "zidian.recent.passages.v1", words: "zidian.recent.words.v1" };
+const STORES = ["words", "passages", "dict", "paste"];
 
-const read = (key, fallback) => {
-  try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch { return fallback; }
-};
-// Writes, and if the browser's storage is full, drops the oldest half of the biggest list and retries.
-const write = (key, value) => {
-  try { localStorage.setItem(key, JSON.stringify(value)); }
-  catch {
+/* ── Archive (IndexedDB) ─────────────────────────────────────────── */
+let dbp = null;
+function db() {
+  if (dbp) return dbp;
+  dbp = new Promise((resolve) => {
     try {
-      const p = read(K.passages, []); localStorage.setItem(K.passages, JSON.stringify(p.slice(0, Math.ceil(p.length / 2))));
-      localStorage.setItem(key, JSON.stringify(value));
-    } catch { /* give up quietly: memory is a bonus, never a blocker */ }
-  }
+      const req = indexedDB.open("zidian", 1);
+      req.onupgradeneeded = () => {
+        const d = req.result;
+        for (const s of STORES) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch { resolve(null); }
+  });
+  return dbp;
+}
+async function aGet(store, key) {
+  const d = await db(); if (!d) return null;
+  return new Promise((res) => {
+    try { const r = d.transaction(store).objectStore(store).get(key); r.onsuccess = () => res(r.result ?? null); r.onerror = () => res(null); }
+    catch { res(null); }
+  });
+}
+async function aPut(store, key, value) {
+  const d = await db(); if (!d) return;
+  return new Promise((res) => {
+    try { const tx = d.transaction(store, "readwrite"); tx.objectStore(store).put(value, key); tx.oncomplete = tx.onerror = () => res(); }
+    catch { res(); }
+  });
+}
+const norm = (s) => (s || "").trim().toLowerCase();
+
+/* ── Recently read lists (localStorage) ──────────────────────────── */
+const readList = (k) => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } };
+const writeList = (k, v) => {
+  try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
   window.dispatchEvent(new Event("zidian-memory"));
-};
-// Keeps the newest `limit` entries of an { key: {at, ...} } object.
-const trim = (obj, limit) => {
-  const keys = Object.keys(obj);
-  if (keys.length <= limit) return obj;
-  keys.sort((a, b) => (obj[b].at || 0) - (obj[a].at || 0));
-  return Object.fromEntries(keys.slice(0, limit).map((k) => [k, obj[k]]));
 };
 
 /* ── Words ── */
-export const getWord = (zh) => read(K.words, {})[zh]?.d || null;
-export function putWord(zh, d) {
-  const all = read(K.words, {});
-  all[zh] = { ...(all[zh] || {}), d, at: Date.now() };
-  write(K.words, trim(all, LIMIT.words));
-}
-// Marks a word as opened by you (not just prefetched), for the "Recently read" list.
+export const getWord = (zh) => aGet("words", zh);
+export const putWord = (zh, d) => aPut("words", zh, d);
 export function markOpened(zh, sounds) {
-  const all = read(K.words, {});
-  all[zh] = { ...(all[zh] || {}), opened: Date.now(), at: Date.now(), ...(sounds ? { sounds } : {}) };
-  write(K.words, trim(all, LIMIT.words));
+  const rest = readList(RECENT.words).filter((w) => w.zh !== zh);
+  writeList(RECENT.words, [{ zh, sounds: sounds || "" }, ...rest].slice(0, WORD_LIST_LIMIT));
 }
-export const recentWords = (n = 40) =>
-  Object.entries(read(K.words, {})).filter(([, v]) => v.opened)
-    .sort((a, b) => b[1].opened - a[1].opened).slice(0, n)
-    .map(([zh, v]) => ({ zh, sounds: v.sounds || v.d?.sounds_like || "", meaning: v.d?.definitions?.[0]?.definition || "" }));
+export const recentWords = () => readList(RECENT.words);
 
 /* ── Reader passages ── */
-export const listPassages = () => read(K.passages, []);
-export const getPassage = (id) => listPassages().find((p) => p.id === id) || null;
-export function savePassage(p) {
-  const rest = listPassages().filter((x) => x.id !== p.id);
-  write(K.passages, [{ ...p, at: Date.now() }, ...rest].slice(0, LIMIT.passages));
-  localStorage.setItem(K.current, p.id);
+// Full passage goes to the archive (by id, and by topic so the same topic is reused);
+// a small summary goes to the Recently read list.
+export async function savePassage(p) {
+  await aPut("passages", p.id, p);
+  if (p.topic) await aPut("passages", "topic:" + norm(p.topic), p.id);
+  const s = p.sections?.[0] || {};
+  const rest = readList(RECENT.passages).filter((x) => x.id !== p.id);
+  writeList(RECENT.passages, [{ id: p.id, topic: p.topic, title_zh: s.title_zh, title_en: s.title_en }, ...rest].slice(0, PASSAGE_LIMIT));
 }
-export const currentPassage = () => getPassage(localStorage.getItem(K.current));
-export const setCurrent = (id) => { localStorage.setItem(K.current, id); };
+export const getPassage = (id) => aGet("passages", id);
+export async function findPassageByTopic(topic) {
+  const id = await aGet("passages", "topic:" + norm(topic));
+  return id ? aGet("passages", id) : null;
+}
+export const listPassages = () => readList(RECENT.passages);
 
 /* ── Dictionary + Text tab ── */
-export const getDict = (q) => read(K.dict, {})[q.trim().toLowerCase()]?.d || null;
-export function putDict(q, d) {
-  const all = read(K.dict, {}); all[q.trim().toLowerCase()] = { d, at: Date.now() };
-  write(K.dict, trim(all, LIMIT.dict));
-}
-export const getPaste = (text) => read(K.paste, {})[text.trim()]?.d || null;
-export function putPaste(text, d) {
-  const all = read(K.paste, {}); all[text.trim()] = { d, at: Date.now() };
-  write(K.paste, trim(all, LIMIT.paste));
+export const getDict = (q) => aGet("dict", norm(q));
+export const putDict = (q, d) => aPut("dict", norm(q), d);
+export const getPaste = (text) => aGet("paste", text.trim());
+export const putPaste = (text, d) => aPut("paste", text.trim(), d);
+
+// Clears the Recently read list. Saved content stays, so nothing has to be generated again.
+export function clearRecent() {
+  writeList(RECENT.passages, []); writeList(RECENT.words, []);
 }
 
-export function clearHistory() {
-  [K.words, K.passages, K.current, K.dict, K.paste].forEach((k) => localStorage.removeItem(k));
-  window.dispatchEvent(new Event("zidian-memory"));
-}
+// One-time move of anything saved by the earlier version (localStorage) into the archive.
+(async function migrate() {
+  try {
+    const old = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+    const words = old("zidian.words.v1"), passages = old("zidian.passages.v1"), dict = old("zidian.dict.v1"), paste = old("zidian.paste.v1");
+    if (!words && !passages && !dict && !paste) return;
+    for (const [zh, v] of Object.entries(words || {})) if (v?.d) await putWord(zh, v.d);
+    for (const p of [...(passages || [])].reverse()) if (p?.id && p.sections) await savePassage(p);
+    for (const [q, v] of Object.entries(dict || {})) if (v?.d) await aPut("dict", q, v.d);
+    for (const [q, v] of Object.entries(paste || {})) if (v?.d) await aPut("paste", q, v.d);
+    ["zidian.words.v1", "zidian.passages.v1", "zidian.dict.v1", "zidian.paste.v1", "zidian.current.v1"].forEach((k) => localStorage.removeItem(k));
+  } catch {}
+})();
 
-// Re-renders when anything is remembered or cleared.
+// Re-renders when the Recently read lists change.
 export function useMemoryVersion() {
   const [v, setV] = useState(0);
   useEffect(() => {

@@ -23,8 +23,10 @@ Personal Chinese-learning site. React 18 + Vite, hosted on Cloudflare Pages
 - Art-forward touches (animations, character art) are on hold until the owner asks.
 
 ## How it works
-- Memory: `src/memory.js` remembers passages, word explanations, Dictionary and Text results
-  in localStorage, so the Reader opens where you left off and nothing is generated twice.
+- Memory: `src/memory.js`. Everything ever loaded (passages, word explanations, Dictionary,
+  Text results) is kept in IndexedDB with no limit, so nothing is generated twice; typing a
+  topic you've read before reopens that passage. The Reader's Recently read list
+  (localStorage) shows only the last 10 passages and 20 words, with no counter.
 - Original app (Reader, Text, Dictionary) is in `src/App.jsx`. Shared pieces:
   `src/api.js` (Claude calls), `src/components.jsx` (`SegSpan`, `InfoPanel`),
   `src/shared.js` (theme, tone colours). New tabs live in `src/features/`.

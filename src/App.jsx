@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import { getWord, putWord, markOpened, recentWords, listPassages, savePassage, setCurrent, PASSAGE_LIMIT, WORD_LIST_LIMIT, getDict, putDict, getPaste, putPaste, clearHistory, useMemoryVersion } from "./memory.js";
+import { getWord, putWord, markOpened, recentWords, listPassages, savePassage, getPassage, findPassageByTopic, getDict, putDict, getPaste, putPaste, clearRecent, useMemoryVersion } from "./memory.js";
 import { TC, DARK, LIGHT, Th, useT, isChinese, isChineseText, pill } from "./shared.js";
 import { WordActions } from "./features/WordActions.jsx";
 import { callAPI, callAPIText, fetchWordDetail } from "./api.js";
@@ -262,7 +262,7 @@ function RecentPanel({ currentId, onPassage, onWord, defaultOpen }) {
   useMemoryVersion();
   const [open, setOpen] = useState(!!defaultOpen);
   const passages = listPassages();
-  const words = recentWords(WORD_LIST_LIMIT);
+  const words = recentWords();
   if (!passages.length && !words.length) return null;
   const row = { display:"flex", alignItems:"baseline", gap:10, width:"100%", textAlign:"left", background:"none", border:"none", borderRadius:10, padding:"9px 10px", cursor:"pointer", color:t.text };
   return (
@@ -270,7 +270,7 @@ function RecentPanel({ currentId, onPassage, onWord, defaultOpen }) {
       <button onClick={()=>setOpen(o=>!o)} aria-expanded={open}
         style={{display:"flex",alignItems:"center",gap:8,background:"none",border:"none",borderRadius:10,padding:"6px 4px",cursor:"pointer",color:t.text,fontSize:16,fontWeight:700}}>
         <span style={{color:t.muted,width:14}}>{open ? "▾" : "▸"}</span>Recently read
-        <span style={{color:t.muted,fontWeight:400,fontSize:15}}>{passages.length}/{PASSAGE_LIMIT} passages · {words.length}/{WORD_LIST_LIMIT} words</span>
+        
       </button>
       {open && (
         <div className="fade-in" style={{background:t.surface,border:`1px solid ${t.border2}`,borderRadius:18,padding:"14px 14px 10px",marginTop:6}}>
@@ -279,8 +279,8 @@ function RecentPanel({ currentId, onPassage, onWord, defaultOpen }) {
             <div style={{maxHeight:260,overflowY:"auto"}}>
               {passages.map(p=>(
                 <button key={p.id} style={row} onClick={()=>onPassage(p)}>
-                  <span style={{fontSize:18,fontWeight:700,flexShrink:0}}>{p.sections[0]?.title_zh}</span>
-                  <span style={{fontSize:14,color:t.text2,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.sections[0]?.title_en}</span>
+                  <span style={{fontSize:18,fontWeight:700,flexShrink:0}}>{p.title_zh}</span>
+                  <span style={{fontSize:14,color:t.text2,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.title_en}</span>
                   <span style={{marginLeft:"auto",fontSize:13,color:p.id===currentId?t.accent:t.muted,flexShrink:0}}>{p.id===currentId ? "reading now" : p.topic}</span>
                 </button>
               ))}
@@ -297,8 +297,8 @@ function RecentPanel({ currentId, onPassage, onWord, defaultOpen }) {
             </div>
           </>}
           <div style={{textAlign:"right",marginTop:10}}>
-            <button onClick={()=>{ if (confirm("Forget everything you've read and looked up on this device?")) clearHistory(); }}
-              style={{background:"none",border:"none",borderRadius:8,color:t.muted,fontSize:13,cursor:"pointer",padding:"4px 8px"}}>Clear history</button>
+            <button onClick={()=>{ clearRecent(); }}
+              style={{background:"none",border:"none",borderRadius:8,color:t.muted,fontSize:13,cursor:"pointer",padding:"4px 8px"}}>Clear list</button>
           </div>
         </div>
       )}
@@ -355,12 +355,11 @@ export default function Zidian() {
   const pendingDetail = useRef(new Map());
   const getDetail = (zh, cache) => {
     if (cache.current[zh]) return Promise.resolve(cache.current[zh]);
-    const saved = getWord(zh);
-    if (saved) { cache.current[zh] = saved; return Promise.resolve(saved); }
     const key = (cache === detailCache ? "a:" : "p:") + zh;
     if (!pendingDetail.current.has(key)) {
-      const p = fetchWordDetail(zh)
-        .then(d => { cache.current[zh] = d; putWord(zh, d); return d; })
+      const p = getWord(zh)
+        .then(saved => saved || fetchWordDetail(zh).then(d => { putWord(zh, d); return d; }))
+        .then(d => { cache.current[zh] = d; return d; })
         .finally(() => pendingDetail.current.delete(key));
       pendingDetail.current.set(key, p);
     }
@@ -410,9 +409,11 @@ export default function Zidian() {
   }, [passageId, sections, charMap, currentTopic]);
 
   // Reopen a passage you've read before: instant, no AI call.
-  const openPassage = (p) => {
+  const openPassage = async (summary) => {
+    const p = summary.sections ? summary : await getPassage(summary.id);
+    if (!p?.sections) return;
     bgFetchActive.current = false;
-    setPassageId(p.id); setCurrent(p.id);
+    setPassageId(p.id);
     setSections(p.sections); setCharMap(p.charMap || {}); setCurrentTopic(p.topic); setTopicInput(p.topic);
     usedAngles.current = p.sections.map(s => s.angle);
     setCollapsed({}); setArticleError(null);
@@ -455,6 +456,8 @@ No extra lines. No markdown. Just those 5 lines.`,
 
   const generateArticle = async () => {
     if (!topicInput.trim()) return;
+    const saved = await findPassageByTopic(topicInput);
+    if (saved && saved.id !== passageId) { openPassage(saved); return; }
     setArticleLoading(true); setSections([]); setCharMap({}); setArticleError(null);
     setPanelState({status:"idle",char:null,word:null,segPinyin:null,detail:null});
     usedAngles.current = []; detailCache.current = {}; setCollapsed({});
@@ -520,7 +523,7 @@ No extra lines. No markdown. Just those 5 lines.`,
     }
     setPastePanel({status:"idle",char:null,word:null,segPinyin:null,detail:null});
     pasteDetailCache.current = {};
-    const savedPaste = getPaste(zhText);
+    const savedPaste = await getPaste(zhText);
     if (savedPaste) { setPasteError(null); setPasteData(savedPaste); return; }
     setPasteLoading(true); setPasteData(null); setPasteError(null);
     try {
@@ -559,7 +562,7 @@ No extra lines. No markdown. Just those 5 lines.`,
     const word = overrideWord || dictInput;
     if (!word.trim()) return;
     if (overrideWord) setDictInput(overrideWord);
-    const savedDict = getDict(word);
+    const savedDict = await getDict(word);
     if (savedDict) { setDictError(null); setDictResult(savedDict); return; }
     setDictLoading(true); setDictResult(null); setDictError(null);
     const isZh = isChineseText(word);

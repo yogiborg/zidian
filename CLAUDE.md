@@ -14,7 +14,17 @@ Personal Chinese-learning site. React 18 + Vite, hosted on Cloudflare Pages
   Pushing a feature branch is fine: Pages builds a preview at `<branch>.zidian-hbx.pages.dev`.
 - New tabs must fit in the header on a phone screen.
 
+## Design (Dec 2026, branch `feature/content`)
+- The look is the original design plus: Nunito (English) + Noto Sans SC (Chinese) from
+  Google Fonts, rounded outlined pill buttons (`pill()` in `src/shared.js`), bigger text.
+- No tone colours on Chinese text (owner found them distracting). Red marks only the main
+  action, the selected word and the current tab. How to show tones is undecided: don't add
+  tone words or new tone visuals without asking.
+- Art-forward touches (animations, character art) are on hold until the owner asks.
+
 ## How it works
+- Memory: `src/memory.js` remembers passages, word explanations, Dictionary and Text results
+  in localStorage, so the Reader opens where you left off and nothing is generated twice.
 - Original app (Reader, Text, Dictionary) is in `src/App.jsx`. Shared pieces:
   `src/api.js` (Claude calls), `src/components.jsx` (`SegSpan`, `InfoPanel`),
   `src/shared.js` (theme, tone colours). New tabs live in `src/features/`.

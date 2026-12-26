@@ -726,7 +726,6 @@ No extra lines. No markdown. Just those 5 lines.`,
                         <div onClick={()=>toggleCollapse(si)}
                           style={{display:"flex",alignItems:"center",justifyContent:"space-between",cursor:"pointer",marginBottom:isCollapsed?0:12}}>
                           <div>
-                            {si>0 && <div style={{fontSize:13,color:t.muted,letterSpacing:"0.1em",textTransform:"uppercase",marginBottom:4}}>{sec.angle}</div>}
                             <span style={{fontSize:27,fontWeight:700,color:t.text}}>{sec.title_zh}</span>
                             <span style={{display:"block",fontSize:14,color:t.muted,letterSpacing:"0.1em",textTransform:"uppercase",marginTop:4}}>{sec.title_en}</span>
                           </div>

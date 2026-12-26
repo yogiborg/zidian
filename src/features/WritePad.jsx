@@ -19,7 +19,7 @@ export default function WritePad({ word, tones = {}, mode = "learn", onFinish })
   const size = Math.min(260, (typeof window !== "undefined" ? window.innerWidth : 400) - 80);
 
   const ch = chars[idx];
-  const color = TC(t.dark)[tones[ch]] || t.text;
+  const color = t.accent;
 
   const startQuiz = () => {
     const w = writer.current;
@@ -92,7 +92,7 @@ export default function WritePad({ word, tones = {}, mode = "learn", onFinish })
           {chars.map((c, i) => (
             <span key={i} onClick={() => setIdx(i)}
               style={{ cursor: "pointer", padding: "0 4px", borderBottom: `2px solid ${i === idx ? t.accent : "transparent"}`,
-                color: mode === "practice" && i >= idx && status !== "done" ? t.fainter : (TC(t.dark)[tones[c]] || t.text) }}>
+                color: mode === "practice" && i >= idx && status !== "done" ? t.fainter : t.text }}>
               {mode === "practice" && i >= idx && status !== "done" ? "□" : c}
             </span>
           ))}

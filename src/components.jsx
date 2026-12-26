@@ -29,7 +29,7 @@ export function SegSpan({ seg, charMap, showPinyin, showGloss, isActive, onClick
   // Build per-character colored spans for the Chinese text
   const firstCh = zhChars.find(isChinese);
   const firstCached = charMap[firstCh];
-  const firstToneColor = firstCached ? (TC(t.dark)[firstCached.tone]||TC(t.dark)[0]) : t.muted;
+  const firstToneColor = t.accent;
   const activeBg = firstToneColor + "22";
   return (
     <span onClick={onClick} onMouseEnter={()=>setHov(true)} onMouseLeave={()=>setHov(false)}
@@ -43,7 +43,7 @@ export function SegSpan({ seg, charMap, showPinyin, showGloss, isActive, onClick
       <span style={{fontSize:30, lineHeight:1.25, transition:"color 0.1s"}}>
         {zhChars.map((ch, ci) => {
           const cached = charMap[ch];
-          const chColor = isChinese(ch) ? (cached ? TC(t.dark)[cached.tone]||TC(t.dark)[0] : t.text2) : t.fainter;
+          const chColor = isChinese(ch) ? (isActive ? t.accent : t.text) : t.muted;
           const col = hov && !isActive ? t.text : chColor;
           return <span key={ci} style={{color:col}}>{ch}</span>;
         })}
@@ -112,7 +112,7 @@ export function StrokeAnimation({ word, charMap = {} }) {
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
       {chars.map((ch, i) => {
         const c = charMap[ch];
-        return <StrokeChar key={ch + i} ch={ch} size={chars.length > 2 ? 64 : 80} color={c ? (TC(t.dark)[c.tone] || t.text) : t.text} />;
+        return <StrokeChar key={ch + i} ch={ch} size={chars.length > 2 ? 64 : 80} color={t.accent} />;
       })}
     </div>
   );
@@ -121,7 +121,7 @@ export function StrokeAnimation({ word, charMap = {} }) {
 export function InfoPanel({ ps, charMap, source }) {
   const t = useT();
   const basic = charMap[ps?.char];
-  const toneColor = basic ? (TC(t.dark)[basic.tone]||TC(t.dark)[0]) : t.accent;
+  const toneColor = t.accent;
 
   if (!ps || ps.status==="idle") return (
     <div style={{textAlign:"center",padding:"32px 12px",color:t.fainter,fontSize:15,lineHeight:1.8}}>
@@ -135,7 +135,7 @@ export function InfoPanel({ ps, charMap, source }) {
       <div style={{fontSize:ps.word?.length>1?42:56, fontWeight:"bold", lineHeight:1, marginBottom:4, textShadow:`0 0 22px ${toneColor}44`}}>
         {[...(ps.word||ps.char||"")].map((ch,i) => {
           const cc = charMap[ch];
-          const col = isChinese(ch) ? (cc ? TC(t.dark)[cc.tone]||TC(t.dark)[0] : toneColor) : toneColor;
+          const col = t.text;
           return <span key={i} style={{color:col}}>{ch}</span>;
         })}
       </div>

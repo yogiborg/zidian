@@ -1,4 +1,5 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
+import { getWord, putWord, markOpened, recentWords, listPassages, savePassage, currentPassage, setCurrent, getDict, putDict, getPaste, putPaste, clearHistory, useMemoryVersion } from "./memory.js";
 import { TC, DARK, LIGHT, Th, useT, isChinese, isChineseText, pill } from "./shared.js";
 import { WordActions } from "./features/WordActions.jsx";
 import { callAPI, callAPIText, fetchWordDetail } from "./api.js";
@@ -30,7 +31,7 @@ const globalCSS = (t) => `
   .dot:nth-child(2){animation-delay:.2s}.dot:nth-child(3){animation-delay:.4s}
   .fade-in{animation:fadeIn .2s ease both;}
   .reader-layout{display:flex;gap:20px;align-items:flex-start;}
-  .info-pane{flex:0 0 340px;position:sticky;top:20px;background:${t.surface};border:1px solid ${t.border};border-radius:8px;padding:16px;max-height:88vh;overflow-y:auto;}
+  .info-pane{flex:0 0 340px;position:sticky;top:20px;background:${t.surface};border:1px solid ${t.border2};border-radius:18px;padding:20px;max-height:88vh;overflow-y:auto;}
   .article-pane{flex:1 1 55%;min-width:0;}
   .paste-cols{display:flex;gap:24px;align-items:flex-start;}
   .paste-en{flex:0 0 38%;min-width:0;}
@@ -212,8 +213,8 @@ function DictEn({ d, onLookup }) {
             <div key={ti}
               onClick={()=>onLookup&&onLookup(tr.word)}
               onMouseEnter={e=>e.currentTarget.style.borderLeftColor=t.accent}
-              onMouseLeave={e=>e.currentTarget.style.borderLeftColor=Object.values(TC(t.dark))[ti%4]||t.accent}
-              style={{background:t.bg,borderRadius:6,padding:"12px 14px",marginBottom:8,cursor:"pointer",borderLeft:`3px solid ${Object.values(TC(t.dark))[ti%4]||t.accent}`,transition:"border-left-color 0.15s"}}>
+              onMouseLeave={e=>e.currentTarget.style.borderLeftColor=t.border}
+              style={{background:t.bg,borderRadius:6,padding:"12px 14px",marginBottom:8,cursor:"pointer",borderLeft:`3px solid ${t.border}`,transition:"border-left-color 0.15s"}}>
               <div style={{display:"flex",alignItems:"baseline",gap:12,marginBottom:4,flexWrap:"wrap"}}>
                 <span style={{fontSize:26,fontWeight:"bold",color:t.text}}>{tr.word}</span>
                 <span style={{fontSize:16,color:t.muted}}>{tr.pinyin}</span>
@@ -248,13 +249,62 @@ function makeS(t) {
     outBtn: pill(t),
     toggle: (on) => pill(t, { on, size: "sm" }),
     sugg: pill(t, { size: "sm" }),
-    card: {background:t.surface,border:`1px solid ${t.border}`,borderRadius:8,padding:"20px 22px",marginBottom:12},
+    card: {background:t.surface,border:`1px solid ${t.border2}`,borderRadius:18,padding:"24px 26px",marginBottom:14},
   };
 }
 
-const READER_SUGG = ["冰 Ice","饺子 Dumplings","太空 Space","功夫 Kung Fu","茶 Tea","书法 Calligraphy","龙舟 Dragon Boat","半导体 Semiconductors"];
 const DICT_SUGG_ZH = ["水","龙","爱","学","冰","心"];
 const DICT_SUGG_EN = ["can","light","time","know"];
+
+// Everything you've read and looked up, so you can go back to it instantly. Collapsed by default.
+function RecentPanel({ currentId, onPassage, onWord }) {
+  const t = useT();
+  useMemoryVersion();
+  const [open, setOpen] = useState(false);
+  const passages = listPassages();
+  const words = recentWords(40);
+  if (!passages.length && !words.length) return null;
+  const row = { display:"flex", alignItems:"baseline", gap:10, width:"100%", textAlign:"left", background:"none", border:"none", borderRadius:10, padding:"9px 10px", cursor:"pointer", color:t.text };
+  return (
+    <div style={{marginBottom:14}}>
+      <button onClick={()=>setOpen(o=>!o)} aria-expanded={open}
+        style={{display:"flex",alignItems:"center",gap:8,background:"none",border:"none",borderRadius:10,padding:"6px 4px",cursor:"pointer",color:t.text,fontSize:16,fontWeight:700}}>
+        <span style={{color:t.muted,width:14}}>{open ? "▾" : "▸"}</span>Recently read
+        <span style={{color:t.muted,fontWeight:400,fontSize:15}}>{passages.length} passage{passages.length===1?"":"s"} · {words.length} word{words.length===1?"":"s"}</span>
+      </button>
+      {open && (
+        <div className="fade-in" style={{background:t.surface,border:`1px solid ${t.border2}`,borderRadius:18,padding:"14px 14px 10px",marginTop:6}}>
+          {passages.length>0 && <>
+            <div style={{fontSize:13,color:t.muted,letterSpacing:"0.1em",textTransform:"uppercase",margin:"2px 10px 4px"}}>Passages</div>
+            <div style={{maxHeight:260,overflowY:"auto"}}>
+              {passages.map(p=>(
+                <button key={p.id} style={row} onClick={()=>onPassage(p)}>
+                  <span style={{fontSize:18,fontWeight:700,flexShrink:0}}>{p.sections[0]?.title_zh}</span>
+                  <span style={{fontSize:14,color:t.text2,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.sections[0]?.title_en}</span>
+                  <span style={{marginLeft:"auto",fontSize:13,color:p.id===currentId?t.accent:t.muted,flexShrink:0}}>{p.id===currentId ? "reading now" : p.topic}</span>
+                </button>
+              ))}
+            </div>
+          </>}
+          {words.length>0 && <>
+            <div style={{fontSize:13,color:t.muted,letterSpacing:"0.1em",textTransform:"uppercase",margin:"12px 10px 8px"}}>Words</div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:8,padding:"0 8px"}}>
+              {words.map(w=>(
+                <button key={w.zh} style={{...pill(t,{size:"sm"}),display:"flex",gap:8,alignItems:"baseline"}} onClick={()=>onWord(w)} title={w.meaning}>
+                  <span style={{fontSize:17,color:t.text}}>{w.zh}</span><span style={{color:t.muted,fontSize:13}}>{w.sounds}</span>
+                </button>
+              ))}
+            </div>
+          </>}
+          <div style={{textAlign:"right",marginTop:10}}>
+            <button onClick={()=>{ if (confirm("Forget everything you've read and looked up on this device?")) clearHistory(); }}
+              style={{background:"none",border:"none",borderRadius:8,color:t.muted,fontSize:13,cursor:"pointer",padding:"4px 8px"}}>Clear history</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /* ═══════════════════════════════════════════════════════════════════ */
 export default function Zidian() {
@@ -266,10 +316,12 @@ export default function Zidian() {
   const [toast, setToast] = useState(null);
 
   /* ── reader state ── */
-  const [topicInput, setTopicInput] = useState("");
-  const [currentTopic, setCurrentTopic] = useState("");
-  const [sections, setSections] = useState([]);
-  const [charMap, setCharMap] = useState({});
+  const [resume] = useState(() => currentPassage());
+  const [topicInput, setTopicInput] = useState(resume?.topic || "");
+  const [currentTopic, setCurrentTopic] = useState(resume?.topic || "");
+  const [sections, setSections] = useState(resume?.sections || []);
+  const [charMap, setCharMap] = useState(resume?.charMap || {});
+  const [passageId, setPassageId] = useState(resume?.id || null);
   const [panelState, setPanelState] = useState({status:"idle",char:null,word:null,segPinyin:null,detail:null});
   const [articleLoading, setArticleLoading] = useState(false);
   const [moreLoading, setMoreLoading] = useState(false);
@@ -296,17 +348,19 @@ export default function Zidian() {
 
   const detailCache = useRef({});
   const pasteDetailCache = useRef({});
-  const usedAngles = useRef([]);
+  const usedAngles = useRef((resume?.sections || []).map(s => s.angle));
   const bgFetchActive = useRef(false);
 
   // In-flight detail requests, so a click and the background prefetch share one call.
   const pendingDetail = useRef(new Map());
   const getDetail = (zh, cache) => {
     if (cache.current[zh]) return Promise.resolve(cache.current[zh]);
+    const saved = getWord(zh);
+    if (saved) { cache.current[zh] = saved; return Promise.resolve(saved); }
     const key = (cache === detailCache ? "a:" : "p:") + zh;
     if (!pendingDetail.current.has(key)) {
       const p = fetchWordDetail(zh)
-        .then(d => { cache.current[zh] = d; return d; })
+        .then(d => { cache.current[zh] = d; putWord(zh, d); return d; })
         .finally(() => pendingDetail.current.delete(key));
       pendingDetail.current.set(key, p);
     }
@@ -349,6 +403,22 @@ export default function Zidian() {
   const [collapsed, setCollapsed] = useState({});
   const toggleCollapse = (i) => setCollapsed(prev => ({...prev, [i]: !prev[i]}));
   const mergeCharMap = (nd) => setCharMap(prev=>({...prev,...nd}));
+
+  // Remember the passage you're reading (and everything added to it).
+  useEffect(() => {
+    if (passageId && sections.length) savePassage({ id: passageId, topic: currentTopic, sections, charMap });
+  }, [passageId, sections, charMap, currentTopic]);
+
+  // Reopen a passage you've read before: instant, no AI call.
+  const openPassage = (p) => {
+    bgFetchActive.current = false;
+    setPassageId(p.id); setCurrent(p.id);
+    setSections(p.sections); setCharMap(p.charMap || {}); setCurrentTopic(p.topic); setTopicInput(p.topic);
+    usedAngles.current = p.sections.map(s => s.angle);
+    setCollapsed({}); setArticleError(null);
+    setPanelState({status:"idle",char:null,word:null,segPinyin:null,detail:null});
+    window.scrollTo({ top: 0 });
+  };
 
   /* ── toast helper ── */
   const showToast = (msg) => {
@@ -394,6 +464,7 @@ No extra lines. No markdown. Just those 5 lines.`,
       const { art, charData } = await generateSection(topicInput, [], seed);
       if (!art.segments?.length) throw new Error("No segments returned — try again.");
       usedAngles.current = [art.angle];
+      setPassageId(String(Date.now()));
       setSections([art]); setCurrentTopic(topicInput); mergeCharMap(charData);
       bgFetchActive.current = false;
       setTimeout(() => bgFetchWords(art.segments, detailCache), 300);
@@ -424,6 +495,7 @@ No extra lines. No markdown. Just those 5 lines.`,
       try { await navigator.clipboard.writeText(seg.zh); showToast("Copied " + seg.zh); } catch {}
     }
     const key = seg.zh;
+    markOpened(seg.zh, seg.sounds_like);
     if (cache.current[key]) {
       setPanel({status:"done",char:firstCh,word:seg.zh,segPinyin:seg.pinyin,segSounds:seg.sounds_like||"",detail:cache.current[key]});
       return;
@@ -446,9 +518,11 @@ No extra lines. No markdown. Just those 5 lines.`,
       setPasteError("No Chinese characters found. Please paste Chinese text.");
       return;
     }
-    setPasteLoading(true); setPasteData(null); setPasteError(null);
     setPastePanel({status:"idle",char:null,word:null,segPinyin:null,detail:null});
     pasteDetailCache.current = {};
+    const savedPaste = getPaste(zhText);
+    if (savedPaste) { setPasteError(null); setPasteData(savedPaste); return; }
+    setPasteLoading(true); setPasteData(null); setPasteError(null);
     try {
       const [translation, segments, charData] = await Promise.all([
         callAPIText(
@@ -459,7 +533,8 @@ No extra lines. No markdown. Just those 5 lines.`,
         segmentText(zhText),
         fetchCharMap(zhText),
       ]);
-      setPasteData({ segments, charMap:charData, translation:translation.trim(), original:zhText });
+      const result = { segments, charMap:charData, translation:translation.trim(), original:zhText };
+      setPasteData(result); putPaste(zhText, result);
       setTimeout(() => bgFetchWords(segments, pasteDetailCache), 300);
       setTimeout(() => {
         const allCh = segments.map(s=>s.zh).join("");
@@ -484,6 +559,8 @@ No extra lines. No markdown. Just those 5 lines.`,
     const word = overrideWord || dictInput;
     if (!word.trim()) return;
     if (overrideWord) setDictInput(overrideWord);
+    const savedDict = getDict(word);
+    if (savedDict) { setDictError(null); setDictResult(savedDict); return; }
     setDictLoading(true); setDictResult(null); setDictError(null);
     const isZh = isChineseText(word);
     try {
@@ -501,7 +578,7 @@ No extra lines. No markdown. Just those 5 lines.`,
         );
         data.mode = "en";
       }
-      setDictResult(data);
+      setDictResult(data); putDict(word, data);
     } catch(e) { setDictError("Lookup failed — " + (e.message||"try again.")); }
     setDictLoading(false);
   };
@@ -558,18 +635,13 @@ No extra lines. No markdown. Just those 5 lines.`,
                 </button>
               </div>
 
+              <RecentPanel currentId={passageId} onPassage={openPassage}
+                onWord={(w)=>handleWordClick({zh:w.zh, sounds_like:w.sounds}, detailCache, setPanelState, false)} />
+
               {(sections.length>0 || articleLoading) && (
                 <div style={{display:"flex",gap:8,marginBottom:14,flexWrap:"wrap",alignItems:"center"}}>
                   <button onClick={()=>setShowPinyin(v=>!v)} style={S.toggle(showPinyin)}>{showPinyin?"✓ ":""}拼 Pinyin</button>
                   <button onClick={()=>setShowGloss(v=>!v)} style={S.toggle(showGloss)}>{showGloss?"✓ ":""}英 English</button>
-                  <div style={{display:"flex",gap:10,marginLeft:4,alignItems:"center"}}>
-                    {[[1,"1st"],[2,"2nd"],[3,"3rd"],[4,"4th"]].map(([tone,lbl])=>(
-                      <span key={lbl} style={{display:"flex",alignItems:"center",gap:4,fontSize:14,color:t.text3}}>
-                        <span style={{width:8,height:8,borderRadius:"50%",background:TC(t.dark)[tone],display:"inline-block",flexShrink:0}}/>
-                        {lbl}
-                      </span>
-                    ))}
-                  </div>
                 </div>
               )}
 
@@ -596,9 +668,9 @@ No extra lines. No markdown. Just those 5 lines.`,
                         <div onClick={()=>toggleCollapse(si)}
                           style={{display:"flex",alignItems:"center",justifyContent:"space-between",cursor:"pointer",marginBottom:isCollapsed?0:12}}>
                           <div>
-                            {si>0 && <div style={{fontSize:13,color:t.gold,letterSpacing:"0.1em",textTransform:"uppercase",marginBottom:3,opacity:0.7}}>▸ {sec.angle}</div>}
-                            <span style={{fontSize:21,fontWeight:"bold",color:t.text}}>{sec.title_zh}</span>
-                            <span style={{fontSize:14,color:t.muted,letterSpacing:"0.08em",textTransform:"uppercase",marginLeft:10}}>{sec.title_en}</span>
+                            {si>0 && <div style={{fontSize:13,color:t.muted,letterSpacing:"0.1em",textTransform:"uppercase",marginBottom:4}}>{sec.angle}</div>}
+                            <span style={{fontSize:27,fontWeight:700,color:t.text}}>{sec.title_zh}</span>
+                            <span style={{display:"block",fontSize:14,color:t.muted,letterSpacing:"0.1em",textTransform:"uppercase",marginTop:4}}>{sec.title_en}</span>
                           </div>
                           <span style={{fontSize:15,color:t.fainter,marginLeft:12,flexShrink:0}}>{isCollapsed ? "▸" : "▾"}</span>
                         </div>
@@ -633,14 +705,9 @@ No extra lines. No markdown. Just those 5 lines.`,
                     </div>
                   )}
                   {!sections.length && !articleLoading && !articleError && (
-                    <div style={{textAlign:"center",padding:"40px 20px"}}>
-                      <div style={{fontSize:60,color:t.ghost,marginBottom:12,lineHeight:1}}>阅</div>
-                      <div style={{fontSize:15,color:t.faint,marginBottom:16,lineHeight:1.8}}>
-                        Generate a passage on any topic.<br/>Click any word to copy it and see its breakdown.
-                      </div>
-                      <div style={{display:"flex",flexWrap:"wrap",gap:8,justifyContent:"center"}}>
-                        {READER_SUGG.map(s=><button key={s} style={S.sugg} onClick={()=>setTopicInput(s.split(" ")[0])}>{s}</button>)}
-                      </div>
+                    <div style={{textAlign:"center",padding:"48px 20px"}}>
+                      <div style={{fontSize:64,color:t.accent,marginBottom:14,lineHeight:1,fontWeight:700,textShadow:`0 0 24px ${t.accent}55`}}>阅</div>
+                      <div style={{fontSize:18,color:t.text2,lineHeight:1.7}}>Type any topic above and press <b style={{color:t.text}}>Generate</b>.<br/>Tap any word to see what it means.</div>
                     </div>
                   )}
                 </div>

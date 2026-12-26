@@ -12,7 +12,7 @@ function ToneWord({ zh, tones = {}, size = 22 }) {
   return (
     <span style={{ fontSize: size, lineHeight: 1.2 }}>
       {[...zh].map((c, i) => (
-        <span key={i} style={{ color: isChinese(c) ? (TC(t.dark)[tones[c]] || t.text) : t.fainter }}>{c}</span>
+        <span key={i} style={{ color: isChinese(c) ? t.text : t.fainter }}>{c}</span>
       ))}
     </span>
   );

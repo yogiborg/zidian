@@ -314,7 +314,7 @@ function Toggle({ on, onClick, children }) {
 }
 
 // The other sections, tucked into one menu so the Reader stays the focus.
-const MORE = [["paste","文","Text","Paste your own Chinese"],["dict","词","Dictionary","Look up a word"],["write","写","Write","Practise writing words you've opened"],["chat","聊","Chat","Talk with the Monkey King"]];
+const MORE = [["paste","文","Text","Paste your own Chinese"],["dict","词","Dictionary","Look up a word"],["write","写","Write","Practise writing words you've opened"],["chat","聊","Chat","Talk with the Monkey King"],["journey","西","Journey to the West","The original novel, page by page"]];
 function MoreMenu({ mode, setMode }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -331,7 +331,7 @@ function MoreMenu({ mode, setMode }) {
     <div ref={ref} style={{position:"relative"}}>
       <button onClick={()=>setOpen(o=>!o)} aria-expanded={open} aria-haspopup="menu"
         style={{...pill(t,{size:"sm"}),display:"inline-flex",alignItems:"center",gap:6,border:`1.5px solid ${current?t.accent:"transparent"}`,color:current?t.accent:t.text2,fontWeight:700}}>
-        {current ? current[2] : "More"}<ChevronDown size={16}/>
+        {current ? (current[0]==="journey" ? "Journey" : current[2]) : "More"}<ChevronDown size={16}/>
       </button>
       {open && (
         <div role="menu" className="fade-in" style={{position:"absolute",right:0,top:"calc(100% + 8px)",zIndex:100,minWidth:250,background:t.surface,border:`1px solid ${t.border}`,borderRadius:16,padding:6,boxShadow:"0 12px 32px #0008"}}>
@@ -349,23 +349,6 @@ function MoreMenu({ mode, setMode }) {
 }
 
 // Journey to the West, offered on the Reader home as a book to continue.
-function JourneyCard({ onOpen }) {
-  const t = useT();
-  let pos = { chapter: 1, page: 0 };
-  try { pos = { ...pos, ...JSON.parse(localStorage.getItem("zidian.journey.v1") || "{}") }; } catch {}
-  const started = pos.chapter > 1 || pos.page > 0;
-  return (
-    <button onClick={onOpen}
-      style={{display:"flex",alignItems:"center",gap:16,width:"100%",textAlign:"left",background:t.surface,border:"none",borderRadius:18,padding:"16px 20px",marginBottom:14,cursor:"pointer",color:t.text}}>
-      <span style={{display:"grid",placeItems:"center",width:46,height:46,borderRadius:12,background:t.accent+"1f",color:t.accent,flexShrink:0}}><Book size={22}/></span>
-      <span style={{flex:1,minWidth:0}}>
-        <span style={{display:"block",fontSize:18,fontWeight:800}}>西游记 <span style={{fontWeight:600,color:t.text2}}>Journey to the West</span></span>
-        <span style={{display:"block",fontSize:14,color:t.muted,marginTop:2}}>{started ? `Continue · Chapter ${pos.chapter}, page ${pos.page + 1}` : "The original novel, broken down word by word"}</span>
-      </span>
-      <ChevronRight size={20} style={{color:t.muted}}/>
-    </button>
-  );
-}
 
 /* ═══════════════════════════════════════════════════════════════════ */
 export default function Zidian() {
@@ -670,8 +653,8 @@ No extra lines. No markdown. Just those 5 lines.`,
             <span style={{fontSize:34,color:t.accent,fontWeight:800,textShadow:`0 0 16px ${t.accent}55`}}>字</span>
           </button>
           <div style={{display:"flex",alignItems:"center",gap:6}}>
-            <button onClick={()=>setMode("reader")} aria-current={mode==="reader"||mode==="journey"?"page":undefined}
-              style={{...pill(t,{size:"sm"}),border:`1.5px solid ${mode==="reader"||mode==="journey"?t.accent:"transparent"}`,color:mode==="reader"||mode==="journey"?t.accent:t.text2,fontWeight:700}}>Read</button>
+            <button onClick={()=>setMode("reader")} aria-current={mode==="reader"?"page":undefined}
+              style={{...pill(t,{size:"sm"}),border:`1.5px solid ${mode==="reader"?t.accent:"transparent"}`,color:mode==="reader"?t.accent:t.text2,fontWeight:700}}>Read</button>
             <MoreMenu mode={mode} setMode={setMode}/>
             <button onClick={()=>setDark(d=>!d)} aria-label={dark?"Light mode":"Dark mode"} title={dark?"Light mode":"Dark mode"}
               style={{display:"grid",placeItems:"center",width:40,height:40,background:"transparent",border:"none",borderRadius:20,color:t.muted,cursor:"pointer"}}>
@@ -692,7 +675,6 @@ No extra lines. No markdown. Just those 5 lines.`,
                 </button>
               </div>
 
-              {!sections.length && !articleLoading && <JourneyCard onOpen={()=>setMode("journey")}/>}
               <RecentPanel key={sections.length ? "reading" : "home"} defaultOpen={!sections.length && !articleLoading} currentId={passageId} onPassage={openPassage}
                 onWord={(w)=>handleWordClick({zh:w.zh, sounds_like:w.sounds}, detailCache, setPanelState, false)} />
 
@@ -779,7 +761,7 @@ No extra lines. No markdown. Just those 5 lines.`,
                     value={pasteInput}
                     onChange={e=>setPasteInput(e.target.value)}
                     placeholder="粘贴中文文本在这里…"
-                    style={{...S.inp,width:"100%",height:140,resize:"vertical",display:"block",fontFamily:"'Noto Serif SC',serif",fontSize:18,lineHeight:1.8,marginBottom:10}}
+                    style={{...S.inp,borderRadius:14,padding:"14px 16px",width:"100%",height:140,resize:"vertical",display:"block",fontFamily:"'Noto Serif SC',serif",fontSize:18,lineHeight:1.8,marginBottom:10}}
                   />
                   <button style={S.btn} onClick={processPaste} disabled={pasteLoading||!pasteInput.trim()}>
                     {pasteLoading ? <Dots/> : "分析 Analyze"}
@@ -826,7 +808,6 @@ No extra lines. No markdown. Just those 5 lines.`,
           {/* ════ DICTIONARY ════ */}
           {mode==="write" && <WriteTab/>}
           {mode==="journey" && <>
-            <button onClick={()=>setMode("reader")} style={{...S.outBtn,display:"inline-flex",alignItems:"center",gap:6,marginBottom:10,paddingLeft:6}}><ArrowLeft size={16}/>Reader</button>
             <JourneyTab onWord={handleWordClick}/>
           </>}
           {mode==="chat" && <ChatTab onWord={handleWordClick}/>}
